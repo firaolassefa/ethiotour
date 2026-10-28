@@ -1,8 +1,8 @@
 {
-  "name": "smart-tourism-management",
+  "name": "ethiotour",
   "version": "1.0.0",
   "private": true,
-  "description": "AI-Based Smart Tour and Tourism Management System",
+  "description": "EthioTour — AI-powered Ethiopian tourism platform",
   "scripts": {
     "dev:backend": "cd backend && npm run dev",
     "dev:frontend": "cd frontend && npm run dev"
