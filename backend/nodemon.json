@@ -1,0 +1,6 @@
+{
+  "watch": ["src"],
+  "ext": "ts",
+  "ignore": ["src/**/*.test.ts", "__tests__/**/*"],
+  "exec": "ts-node -r dotenv/config src/server.ts"
+}

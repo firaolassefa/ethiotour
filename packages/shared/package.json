@@ -1,0 +1,17 @@
+{
+  "name": "@smart-tourism/shared",
+  "version": "1.0.0",
+  "description": "Shared TypeScript types and interfaces for the Smart Tourism Management System",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3"
+  }
+}

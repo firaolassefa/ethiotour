@@ -1,0 +1,403 @@
+# Implementation Plan: AI-Based Smart Tour and Tourism Management System
+
+## Overview
+
+Incremental implementation of the full-stack monorepo: backend Express API first (auth → data → services → AI → real-time), then frontend Next.js pages, then tests and E2E. Each task produces runnable, integrated code before moving to the next layer.
+
+---
+
+## Tasks
+
+- [x] 1. Monorepo scaffolding and shared types
+  - [x] 1.1 Initialize monorepo root with `package.json` (workspaces: `frontend/`, `backend/`, `packages/shared/`), root `tsconfig.base.json`, `.gitignore`, and `README.md`
+    - Create `packages/shared/` with its own `package.json` and `tsconfig.json`
+    - _Requirements: all_
+  - [x] 1.2 Define all shared TypeScript interfaces in `packages/shared/src/types.ts`
+    - Includes `Tourist`, `ServiceProvider`, `Destination`, `Booking`, `Itinerary`, `ItineraryDay`, `Review`, `ServiceListing`, `Notification`, `ChatMessage` interfaces and all enums (`Role`, `BookingStatus`, `ProviderStatus`, `ListingStatus`, `ListingCategory`, `Sentiment`, `NotificationType`, `BusinessType`, `ChatRole`)
+    - _Requirements: 1.1, 2.1, 6.1, 11.1_
+  - [x] 1.3 Scaffold `backend/` with Express + TypeScript: `package.json`, `tsconfig.json`, `src/app.ts`, `src/server.ts`, `nodemon.json`, and environment variable typing via `src/env.ts` (validates required vars with Zod on startup)
+    - Required env vars: `DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `OPENAI_API_KEY`, `OPENWEATHER_API_KEY`, `PORT`
+    - _Requirements: all_
+  - [x] 1.4 Scaffold `frontend/` as Next.js 14 app-router project with TypeScript, Tailwind CSS, and path alias `@/` → `src/`
+    - Install: `axios`, `socket.io-client`, `leaflet`, `react-leaflet`, `pdfmake`
+    - _Requirements: all_
+
+- [-] 2. Database schema and Prisma setup
+  - [ ] 2.1 Create `backend/prisma/schema.prisma` with the complete schema from the design document
+    - Models: `User`, `RefreshToken`, `Tourist`, `ServiceProvider`, `Destination`, `SavedDestination`, `ServiceListing`, `Booking`, `Review`, `Itinerary`, `RecommendationLog`, `ChatSession`, `ChatMessage`, `Notification`
+    - All enums: `Role`, `BusinessType`, `ProviderStatus`, `ListingCategory`, `ListingStatus`, `BookingStatus`, `Sentiment`, `ChatRole`, `NotificationType`
+    - _Requirements: 1.1, 2.1, 6.1, 10.1, 11.1_
+  - [ ] 2.2 Add Prisma client singleton at `backend/src/lib/prisma.ts` and run initial migration (`prisma migrate dev --name init`)
+    - _Requirements: all_
+  - [ ] 2.3 Create a database seed script at `backend/prisma/seed.ts` that inserts one admin user and at least five Ethiopian destinations with full data (name, description, category, region, coordinates, images, activities, emergencyContacts)
+    - _Requirements: 2.1, 14.2_
+
+- [ ] 3. Authentication — backend
+  - [ ] 3.1 Implement `backend/src/lib/jwt.ts` with `signAccessToken`, `signRefreshToken`, `verifyAccessToken`, `verifyRefreshToken`
+    - Access token TTL: 15 min; refresh token TTL: 7 days
+    - _Requirements: 1.2, 1.3_
+  - [ ] 3.2 Implement `backend/src/middleware/auth.middleware.ts` that reads the access token from the `Authorization: Bearer` header, verifies it, and attaches `req.user` (`{ id, role }`)
+    - Returns `UNAUTHORIZED` (401) on missing or invalid token
+    - _Requirements: 1.2_
+  - [ ] 3.3 Implement `backend/src/middleware/rbac.middleware.ts` factory `requireRole(...roles: Role[])` that returns 403 `FORBIDDEN` when `req.user.role` is not in the allowed list
+    - _Requirements: 1.2, 11.1, 14.1_
+  - [ ] 3.4 Implement `backend/src/middleware/validate.middleware.ts` that accepts a Zod schema, validates `req.body`, and returns 400 `VALIDATION_ERROR` with field-level details on failure
+    - _Requirements: 1.2, 1.3_
+  - [ ] 3.5 Implement `backend/src/routes/auth.routes.ts` and register all five auth endpoints:
+    - `POST /api/v1/auth/register/tourist` — hash password (bcrypt), create `User` + `Tourist`, return access token + set refresh token httpOnly cookie
+    - `POST /api/v1/auth/register/provider` — create `User` + `ServiceProvider` (status PENDING), return tokens
+    - `POST /api/v1/auth/login` — verify credentials, return tokens
+    - `POST /api/v1/auth/refresh` — verify refresh token cookie, rotate tokens
+    - `POST /api/v1/auth/logout` — delete refresh token from DB, clear cookie
+    - Validate inputs with Zod; reject duplicate emails with `DUPLICATE_EMAIL` (409)
+    - _Requirements: 1.2, 1.3, 11.1_
+  - [ ]* 3.6 Write unit tests for `jwt.ts` (sign/verify round-trips, expiry, invalid signature) and `auth.middleware.ts` (missing token, expired, valid)
+    - _Requirements: 1.2_
+
+- [ ] 4. Tourist profile routes — backend
+  - [ ] 4.1 Implement `backend/src/routes/tourist.routes.ts`:
+    - `GET /api/v1/tourist/profile` — return tourist with bookings, saved destinations, itineraries
+    - `PUT /api/v1/tourist/profile` — update name, age, preferredActivities, budgetMin/Max, preferredDateFrom/To, preferredDestinations; return updated record
+    - `GET /api/v1/tourist/bookings` — list tourist's bookings with listing details
+    - `GET /api/v1/tourist/itineraries` — list tourist's saved itineraries
+    - `GET /api/v1/tourist/saved-destinations` — list saved destinations with full destination data
+    - `POST /api/v1/tourist/saved-destinations/:id` — upsert `SavedDestination`
+    - All routes protected by `auth.middleware` + `requireRole(TOURIST)`
+    - _Requirements: 1.4, 1.5, 1.6_
+  - [ ]* 4.2 Write property test for profile update round-trip (Property 2)
+    - Tag: `// Feature: smart-tourism-management, Property 2: Profile update round-trip`
+    - File: `backend/__tests__/properties/tourist.property.test.ts`
+    - Arbitraries: `fc.record({ name: fc.string(), age: fc.integer({min:0,max:120}), preferredActivities: fc.array(fc.string()), budgetMin: fc.float(), budgetMax: fc.float(), ... })`
+    - _Requirements: 1.4, 1.5_
+
+- [ ] 5. Destination routes — backend
+  - [ ] 5.1 Implement `backend/src/routes/destination.routes.ts`:
+    - `GET /api/v1/destinations` — search by `q`, `category`, `region`; return active destinations; public route
+    - `GET /api/v1/destinations/:id` — full destination details including average rating computed from reviews; public route
+    - `GET /api/v1/destinations/:id/reviews` — list reviews for destination; public route
+    - _Requirements: 2.1, 2.2, 2.3, 2.5_
+  - [ ] 5.2 Implement `backend/src/services/weather.service.ts` that fetches current weather from OpenWeatherMap using destination lat/lng and caches result in-memory for 10 min
+    - Implement `GET /api/v1/destinations/:id/weather` route
+    - _Requirements: 2.4_
+  - [ ]* 5.3 Write property test for destination data round-trip (Property 3) and destination detail completeness (Property 5)
+    - Tag: `// Feature: smart-tourism-management, Property 3: Destination data round-trip`
+    - Tag: `// Feature: smart-tourism-management, Property 5: Destination detail completeness`
+    - File: `backend/__tests__/properties/destination.property.test.ts`
+    - _Requirements: 2.1, 2.3, 2.5_
+
+- [ ] 6. Search routes — backend
+  - [ ] 6.1 Implement `backend/src/services/search.service.ts` with methods `searchAccommodations`, `searchTours`, `searchTransportation`
+    - Each filters by destination, date overlap against `availableDates` JSON, and budget
+    - Returns only `ACTIVE` listings; applies rating, amenity, and activity-type filters
+    - _Requirements: 5.1, 5.2, 5.3, 5.4, 7.1, 7.2_
+  - [ ] 6.2 Implement `backend/src/routes/search.routes.ts`:
+    - `GET /api/v1/search/accommodations?destination&checkIn&checkOut&guests&priceMin&priceMax&rating&amenities`
+    - `GET /api/v1/search/tours?destination&date&budgetMax&activityType&rating`
+    - `GET /api/v1/search/transportation?origin&destination&date`
+    - All public routes
+    - _Requirements: 5.1, 5.2, 5.3, 7.1, 7.2, 7.3_
+  - [ ]* 6.3 Write property test for search result set membership (Property 4)
+    - Tag: `// Feature: smart-tourism-management, Property 4: Search result set membership`
+    - File: `backend/__tests__/properties/search.property.test.ts`
+    - Verify: every returned item is ACTIVE, matches category, satisfies all applied filters
+    - _Requirements: 2.2, 5.1, 5.2, 5.3, 7.1_
+
+- [ ] 7. Booking routes — backend
+  - [ ] 7.1 Implement `backend/src/services/booking.service.ts`:
+    - `createBooking` — check capacity in `availableDates` JSON; reject with `BOOKING_UNAVAILABLE` if no slot; create `Booking` (PENDING); emit `BOOKING_CREATED` notification to provider
+    - `acceptBooking` — update status to CONFIRMED; decrement capacity; emit `BOOKING_CONFIRMED` notification to tourist
+    - `rejectBooking` — update status to REJECTED; emit `BOOKING_REJECTED` notification to tourist with reason
+    - `cancelBooking` — update status to CANCELLED; emit `BOOKING_CANCELLED` notification to provider
+    - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.6, 12.1, 12.2, 12.3_
+  - [ ] 7.2 Implement `backend/src/routes/booking.routes.ts`:
+    - `POST /api/v1/bookings` — tourist only
+    - `DELETE /api/v1/bookings/:id` — tourist only (cancel)
+    - `PATCH /api/v1/bookings/:id/accept` — provider only; verify listing belongs to provider
+    - `PATCH /api/v1/bookings/:id/reject` — provider only; requires `reason` in body
+    - `GET /api/v1/provider/bookings` — provider only; list with tourist contact info
+    - _Requirements: 6.1–6.6, 12.1–12.5_
+  - [ ]* 7.3 Write property test for booking lifecycle state machine (Property 10)
+    - Tag: `// Feature: smart-tourism-management, Property 10: Booking lifecycle state machine`
+    - File: `backend/__tests__/properties/booking.property.test.ts`
+    - Arbitraries: `fc.record({ booking: fc.constantFrom('PENDING','CONFIRMED','REJECTED','CANCELLED'), action: fc.constantFrom('accept','reject','cancel'), capacity: fc.nat() })`
+    - Verify all four state-machine transitions and zero-capacity guard
+    - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.6, 12.2, 12.3_
+
+- [ ] 8. Reviews and sentiment — backend
+  - [ ] 8.1 Implement `backend/src/services/ai/sentiment.service.ts`:
+    - `classifySentiment(text: string): Promise<'POSITIVE'|'NEGATIVE'|'NEUTRAL'>` — calls GPT-4 with constrained prompt; 4.5 s timeout; returns `NEUTRAL` on failure and flags review for async retry
+    - _Requirements: 10.2, 10.6_
+  - [ ] 8.2 Implement `backend/src/routes/review.routes.ts`:
+    - `POST /api/v1/reviews` — tourist only; verify booking is CONFIRMED and belongs to tourist; reject duplicate with `DUPLICATE_REVIEW` (409); call `classifySentiment`; set `listingId` or `destinationId` based on listing category; emit `REVIEW_REMOVED` notification placeholder
+    - `GET /api/v1/reviews/listing/:id` — public; include average rating computation
+    - _Requirements: 10.1, 10.2, 10.3, 10.5_
+  - [ ]* 8.3 Write property test for review authorization and uniqueness (Property 11)
+    - Tag: `// Feature: smart-tourism-management, Property 11: Review submission authorization and uniqueness`
+    - File: `backend/__tests__/properties/review.property.test.ts`
+    - Verify: second submission for same bookingId is always rejected
+    - _Requirements: 10.1, 10.5_
+  - [ ]* 8.4 Write property test for sentiment classification completeness (Property 12)
+    - Tag: `// Feature: smart-tourism-management, Property 12: Sentiment classification completeness`
+    - File: `backend/__tests__/properties/sentiment.property.test.ts`
+    - Arbitrary: `fc.string()`; mock OpenAI; verify stored sentiment is always one of POSITIVE/NEGATIVE/NEUTRAL
+    - _Requirements: 10.2_
+  - [ ]* 8.5 Write property test for rating aggregation correctness (Property 13)
+    - Tag: `// Feature: smart-tourism-management, Property 13: Rating aggregation correctness`
+    - File: `backend/__tests__/properties/review.property.test.ts`
+    - Arbitrary: `fc.array(fc.integer({min:1,max:5}), {minLength:1})`; verify computed average matches `∑rᵢ/N` rounded to 2 decimal places
+    - _Requirements: 10.3, 13.2_
+
+- [ ] 9. Provider routes — backend
+  - [ ] 9.1 Implement `backend/src/routes/provider.routes.ts`:
+    - `GET /api/v1/provider/profile` — return provider with listings and status
+    - `POST /api/v1/provider/listings` — provider must be VERIFIED; create listing (status PENDING); validate required fields with Zod; include guideInfo for TOUR_PACKAGE
+    - `PUT /api/v1/provider/listings/:id` — update and reset to PENDING; verify ownership
+    - `GET /api/v1/provider/listings` — list provider's own listings
+    - `GET /api/v1/provider/dashboard` — return stats: total/confirmed/cancelled bookings per listing, average rating, monthly booking trend for current year
+    - All routes: `requireRole(SERVICE_PROVIDER)`
+    - _Requirements: 11.1–11.6, 12.4, 12.5, 13.1–13.3_
+  - [ ]* 9.2 Write property test for listing availability and capacity persistence (Property 17)
+    - Tag: `// Feature: smart-tourism-management, Property 17: Listing availability and capacity persistence`
+    - File: `backend/__tests__/properties/listing.property.test.ts`
+    - Verify availableDates capacity round-trips and guideInfo non-null for tour packages
+    - _Requirements: 11.5, 11.6_
+
+- [ ] 10. Admin routes — backend
+  - [ ] 10.1 Implement `backend/src/routes/admin.routes.ts` — all routes `requireRole(ADMIN)`:
+    - Tourist management: `GET /api/v1/admin/tourists`, `PATCH /api/v1/admin/tourists/:id/deactivate`, `DELETE /api/v1/admin/tourists/:id`
+    - Destination management: `POST /api/v1/admin/destinations`, `PUT /api/v1/admin/destinations/:id`, `DELETE /api/v1/admin/destinations/:id` (soft-delete via `isActive=false`, update related bookings metadata)
+    - Provider verification: `GET /api/v1/admin/providers`, `PATCH /api/v1/admin/providers/:id/verify`, `PATCH /api/v1/admin/providers/:id/reject` (requires `reason`)
+    - Listing moderation: `GET /api/v1/admin/listings/pending`, `PATCH /api/v1/admin/listings/:id/approve`, `PATCH /api/v1/admin/listings/:id/reject` (requires `reason`)
+    - Review moderation: `DELETE /api/v1/admin/reviews/:id` — set `isVisible=false`, notify tourist
+    - Stats: `GET /api/v1/admin/stats`, `GET /api/v1/admin/activity-log`, `GET /api/v1/admin/bookings?status&dateFrom&dateTo&touristId&providerId`
+    - _Requirements: 14.1–14.4, 15.1–15.6, 16.1–16.5_
+  - [ ]* 10.2 Write property test for service provider approval state machine (Property 15)
+    - Tag: `// Feature: smart-tourism-management, Property 15: Service provider approval state machine`
+    - File: `backend/__tests__/properties/provider.property.test.ts`
+    - _Requirements: 11.2, 15.2, 15.3_
+  - [ ]* 10.3 Write property test for listing approval state machine (Property 16)
+    - Tag: `// Feature: smart-tourism-management, Property 16: Listing approval state machine`
+    - File: `backend/__tests__/properties/listing.property.test.ts`
+    - Verify PENDING→ACTIVE→search-visible and provider-update→PENDING→removed-from-search
+    - _Requirements: 11.3, 11.4, 15.5, 15.6_
+  - [ ]* 10.4 Write property test for admin removal makes content invisible (Property 14)
+    - Tag: `// Feature: smart-tourism-management, Property 14: Admin removal makes content invisible`
+    - File: `backend/__tests__/properties/moderation.property.test.ts`
+    - _Requirements: 10.4, 16.4_
+  - [ ]* 10.5 Write property test for destination deletion removes from catalog (Property 19)
+    - Tag: `// Feature: smart-tourism-management, Property 19: Destination deletion removes from catalog`
+    - File: `backend/__tests__/properties/destination.property.test.ts`
+    - _Requirements: 14.4_
+  - [ ]* 10.6 Write property test for admin booking filter correctness (Property 22)
+    - Tag: `// Feature: smart-tourism-management, Property 22: Admin booking filter correctness`
+    - File: `backend/__tests__/properties/admin.property.test.ts`
+    - Arbitrary: `fc.record({ filters: { status, dateFrom, dateTo, touristId, providerId } })`
+    - _Requirements: 16.5_
+  - [ ]* 10.7 Write property test for dashboard statistics accuracy (Property 18)
+    - Tag: `// Feature: smart-tourism-management, Property 18: Dashboard statistics accuracy`
+    - File: `backend/__tests__/properties/dashboard.property.test.ts`
+    - _Requirements: 13.1, 13.3, 16.1_
+
+- [ ] 11. Checkpoint — backend core complete
+  - Ensure all tests pass. Verify all REST endpoints respond correctly with Postman/curl smoke tests. Ask the user if questions arise.
+
+- [ ] 12. AI services — backend
+  - [ ] 12.1 Implement `backend/src/services/ai/recommendation.service.ts`:
+    - `getRecommendations(touristId)` — fetch profile + booking history + active destinations; call GPT-4 with structured prompt; parse JSON response `{ destinationId, reason, matchScore }[]`; filter dismissed IDs; persist batch to `RecommendationLog`; enforce 4.5 s timeout with `AI_TIMEOUT` fallback; return top 5
+    - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_
+  - [ ]* 12.2 Write property test for recommendation set validity (Property 6)
+    - Tag: `// Feature: smart-tourism-management, Property 6: Recommendation set validity and explanation presence`
+    - File: `backend/__tests__/properties/recommendation.property.test.ts`
+    - Mock OpenAI; verify every recommended destination exists in catalog, has non-empty reason, and dismissed IDs are absent
+    - _Requirements: 3.1, 3.2, 3.3, 3.4_
+  - [ ] 12.3 Implement `backend/src/services/ai/itinerary.service.ts`:
+    - `generateItinerary(params)` — call GPT-4 with structured prompt; enforce budget constraint; parse and validate JSON; return itinerary with exactly `durationDays` entries
+    - `modifyItinerary(itineraryId, dayIndex, instruction)` — send original JSON + modification instruction to GPT-4; return updated itinerary with recalculated totalEstimatedCost
+    - `saveItinerary(touristId, itineraryData)` — persist to `Itinerary` table
+    - Enforce 4.5 s timeout on all calls
+    - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
+  - [ ]* 12.4 Write property tests for itinerary structure and budget (Property 7) and modification preserves structure (Property 8)
+    - Tag P7: `// Feature: smart-tourism-management, Property 7: Itinerary structure and budget invariant`
+    - Tag P8: `// Feature: smart-tourism-management, Property 8: Itinerary modification preserves structure`
+    - File: `backend/__tests__/properties/itinerary.property.test.ts`
+    - P7 verifies: exactly D day entries, each with non-empty activities/accommodation, totalEstimatedCost ≤ budget
+    - P8 verifies: modified itinerary still has D entries, totalEstimatedCost = sum of daily costs
+    - _Requirements: 4.1, 4.2, 4.4_
+  - [ ] 12.5 Implement `backend/src/services/pdf.service.ts` using pdfmake:
+    - `exportItinerary(itineraryId)` — fetch saved itinerary; build pdfmake document definition with cover page, day-by-day breakdown table, and cost summary; return PDF buffer
+    - _Requirements: 4.6_
+  - [ ]* 12.6 Write property test for itinerary save and PDF export round-trip (Property 9)
+    - Tag: `// Feature: smart-tourism-management, Property 9: Itinerary save and PDF export round-trip`
+    - File: `backend/__tests__/properties/itinerary.property.test.ts`
+    - Verify: saved itinerary appears in tourist list with matching fields; PDF export returns `Content-Type: application/pdf` with non-empty buffer
+    - _Requirements: 4.5, 4.6_
+  - [ ] 12.7 Implement `backend/src/services/ai/chatbot.service.ts`:
+    - `chat(sessionId, touristId, message)` — load session history from DB; prepend system message with destination catalog context; apply topic guardrail (lightweight keyword classifier before OpenAI call); call GPT-4 with full message history; persist both user and assistant messages; return assistant response
+    - Creates new `ChatSession` if none exists
+    - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5_
+  - [ ]* 12.8 Write property test for chatbot off-topic deflection (Property 20)
+    - Tag: `// Feature: smart-tourism-management, Property 20: Chatbot off-topic deflection`
+    - File: `backend/__tests__/properties/chatbot.property.test.ts`
+    - Arbitrary: non-tourism strings from `fc.string()` filtered by absence of tourism keywords
+    - Verify response contains tourism specialization statement and at least one suggested topic
+    - _Requirements: 8.2, 8.4_
+  - [ ] 12.9 Implement `backend/src/services/ai/language.service.ts`:
+    - `translate(phrase, direction: 'en-am'|'am-en')` — call GPT-4 with scoped translation prompt; return `{ translation, category }` or `{ error: 'PHRASE_NOT_AVAILABLE', suggestions }` on failure
+    - Enforce 4.5 s timeout
+    - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5_
+  - [ ]* 12.10 Write property test for language translation round-trip (Property 21)
+    - Tag: `// Feature: smart-tourism-management, Property 21: Language translation round-trip coverage`
+    - File: `backend/__tests__/properties/language.property.test.ts`
+    - Arbitrary: `fc.constantFrom(...supportedPhrases)` from each of the six categories
+    - Verify non-empty translation returned; for unsupported phrases verify PHRASE_NOT_AVAILABLE + non-empty suggestions array
+    - _Requirements: 9.1, 9.2, 9.5_
+  - [ ] 12.11 Implement `backend/src/routes/ai.routes.ts` wiring all AI service endpoints (all protected with `requireRole(TOURIST)` except where noted):
+    - `POST /api/v1/ai/recommendations`
+    - `POST /api/v1/ai/recommendations/:id/dismiss` — set `dismissed=true` on `RecommendationLog`
+    - `POST /api/v1/ai/itinerary`
+    - `PATCH /api/v1/ai/itinerary/:id` — body: `{ dayIndex, instruction }`
+    - `POST /api/v1/ai/itinerary/:id/save`
+    - `GET /api/v1/ai/itinerary/:id/export` — streams PDF with `Content-Type: application/pdf`
+    - `POST /api/v1/ai/chat` — body: `{ sessionId?, message }`
+    - `GET /api/v1/ai/chat/:sessionId`
+    - `POST /api/v1/language/translate` — body: `{ phrase, direction }`
+    - _Requirements: 3.1–3.5, 4.1–4.6, 8.1–8.5, 9.1–9.5_
+
+- [ ] 13. Real-time notifications — backend
+  - [ ] 13.1 Implement `backend/src/socket/notification.gateway.ts`:
+    - Initialize Socket.io server; authenticate socket connections via JWT in `handshake.auth.token`; join authenticated user to room `user:{userId}`
+    - Export `emitToUser(userId, payload)` helper
+    - _Requirements: 6.2, 6.3, 6.4, 12.1, 12.2, 12.3_
+  - [ ] 13.2 Implement `backend/src/services/notification.service.ts`:
+    - `send(userId, type, message, metadata?)` — persist to `Notification` table AND call `emitToUser`
+    - Wire `notification.service.ts` into `booking.service.ts`, `admin.routes.ts` (provider verify/reject, listing approve/reject, review removal)
+    - _Requirements: 6.2, 6.3, 6.4, 11.2, 12.1, 15.2, 15.3, 15.5, 15.6_
+
+- [ ] 14. Checkpoint — backend fully wired
+  - Ensure all tests pass, all routes are registered in `app.ts`, and Socket.io is attached to the HTTP server. Ask the user if questions arise.
+
+- [-] 15. Frontend foundation — Next.js
+  - [ ] 15.1 Create `frontend/src/lib/api.ts` — Axios instance with `baseURL`, request interceptor (attach `Authorization: Bearer` from cookie/memory), response interceptor (auto-refresh on 401 using `POST /auth/refresh`, retry original request once)
+    - _Requirements: 1.2_
+  - [ ] 15.2 Create `frontend/src/lib/socket.ts` — Socket.io client factory that connects with `auth.token`, exposes `onNotification(callback)` and `disconnect()`
+    - _Requirements: 6.2, 12.1_
+  - [ ] 15.3 Create `frontend/src/lib/auth.ts` — helpers `getAccessToken`, `setTokens`, `clearTokens` using httpOnly cookies (server-side) and in-memory store (client-side); export `useAuth` React context/hook with `user`, `login`, `logout`
+    - _Requirements: 1.2_
+  - [ ] 15.4 Create `frontend/src/components/ui/` shared primitives: `Button`, `Input`, `Select`, `Modal`, `Spinner`, `Badge`, `Notification toast`
+    - _Requirements: all_
+  - [ ] 15.5 Implement Next.js route middleware `frontend/src/middleware.ts` — redirect unauthenticated requests for `/tourist/*`, `/provider/*`, `/admin/*` to `/login`; redirect authenticated users from `/login` and `/register` to their role dashboard
+    - _Requirements: 1.2_
+
+- [-] 16. Auth pages — frontend
+  - [x] 16.1 Implement `frontend/app/(auth)/register/page.tsx` — two-step form: step 1 selects Tourist or Service Provider; step 2 shows role-specific fields; calls `POST /api/v1/auth/register/tourist` or `/provider`; redirects to role dashboard on success
+    - Tourist fields: name, email, password, age, preferred activities, budget range, travel dates, preferred destinations
+    - Provider fields: business name, business type, contact email/phone, address, document upload URL
+    - _Requirements: 1.1, 1.2, 11.1_
+  - [x] 16.2 Implement `frontend/app/(auth)/login/page.tsx` — email + password form; calls `POST /api/v1/auth/login`; stores tokens; redirects to role-appropriate dashboard
+    - _Requirements: 1.2_
+
+- [ ] 17. Tourist pages — frontend
+  - [x] 17.1 Implement `frontend/app/(tourist)/dashboard/page.tsx` — displays greeting with name, quick-access cards for Destinations, Recommendations, Planner, Bookings, Chatbot; shows unread notifications from Socket.io via `useSocket` hook
+    - _Requirements: 1.6_
+  - [x] 17.2 Implement `frontend/app/(tourist)/destinations/page.tsx` — search bar (keyword, category, region) + results grid; each card shows name, image, category, average rating; links to detail page; calls `GET /api/v1/destinations`
+    - _Requirements: 2.2_
+  - [x] 17.3 Implement `frontend/app/(tourist)/destinations/[id]/page.tsx` — full destination detail: image gallery, description, activities list, Leaflet map (`frontend/src/components/map/DestinationMap.tsx`) centered on coordinates, weather widget (calls `GET /api/v1/destinations/:id/weather`), emergency contacts section, reviews list with star ratings and sentiment badges, "Save" button
+    - _Requirements: 2.1, 2.3, 2.4, 2.5_
+  - [x] 17.4 Implement `frontend/app/(tourist)/recommendations/page.tsx` — calls `POST /api/v1/ai/recommendations`; renders recommendation cards with destination image, match score, AI explanation, and "Dismiss" button (calls `POST /api/v1/ai/recommendations/:id/dismiss` then removes from list)
+    - _Requirements: 3.1–3.4_
+  - [x] 17.5 Implement `frontend/app/(tourist)/planner/page.tsx` — itinerary generator form (destination, start date, duration, budget, interests); on submit calls `POST /api/v1/ai/itinerary`; renders day-by-day result with per-day activity/accommodation/cost editor; "Modify Day" triggers `PATCH /api/v1/ai/itinerary/:id`; "Save" calls `POST /api/v1/ai/itinerary/:id/save`; "Export PDF" calls `GET /api/v1/ai/itinerary/:id/export` and downloads the file
+    - _Requirements: 4.1–4.6_
+  - [x] 17.6 Implement `frontend/app/(tourist)/search/page.tsx` — tabbed interface (Hotels, Tours, Transportation); each tab has its own filter form and results list; Hotel/tour cards show name, description, price, provider, rating, availability; calls search endpoints; "Book" button opens booking modal (`frontend/src/components/booking/BookingModal.tsx`)
+    - _Requirements: 5.1–5.5, 7.1–7.3_
+  - [x] 17.7 Implement `frontend/src/components/booking/BookingModal.tsx` — collects start date, end date, guest count; validates capacity; calls `POST /api/v1/bookings`; shows confirmation or error; triggers toast notification
+    - _Requirements: 6.1, 6.6_
+  - [x] 17.8 Implement `frontend/app/(tourist)/bookings/page.tsx` — table of all bookings (status badge, listing name, dates, guest count); status updates arrive via Socket.io and update the table in real-time; "Cancel" button for CONFIRMED bookings
+    - _Requirements: 6.2–6.5_
+  - [x] 17.9 Implement `frontend/app/(tourist)/chatbot/page.tsx` and `frontend/src/components/chatbot/ChatWindow.tsx` — chat UI with message history, input box, send button; calls `POST /api/v1/ai/chat`; renders user and assistant messages; loads history via `GET /api/v1/ai/chat/:sessionId`
+    - _Requirements: 8.1–8.5_
+  - [x] 17.10 Implement `frontend/app/(tourist)/language/page.tsx` — phrase input, language direction toggle (EN→AM / AM→EN), translate button; calls `POST /api/v1/language/translate`; displays translation or PHRASE_NOT_AVAILABLE message with suggestions
+    - _Requirements: 9.1–9.5_
+  - [x] 17.11 Implement review submission UI: after a confirmed booking, show "Leave Review" button in booking card; opens `frontend/src/components/booking/ReviewModal.tsx` with star picker and text area; calls `POST /api/v1/reviews`
+    - _Requirements: 10.1, 10.5_
+
+- [ ] 18. Service provider pages — frontend
+  - [ ] 18.1 Implement `frontend/app/(provider)/dashboard/page.tsx` — shows provider status badge (PENDING / VERIFIED / REJECTED); if VERIFIED: booking stats cards (total, confirmed, cancelled), average rating, monthly bookings chart (current year); real-time notifications via Socket.io
+    - _Requirements: 13.1–13.3_
+  - [ ] 18.2 Implement `frontend/app/(provider)/listings/page.tsx` — table of provider's listings with status badges; "New Listing" button opens `ListingFormModal`; each row has "Edit" button; calls `GET /api/v1/provider/listings`
+    - _Requirements: 11.3, 11.4_
+  - [ ] 18.3 Implement listing form modal (`frontend/src/components/provider/ListingFormModal.tsx`):
+    - Fields: name, description, category, price, destinationId, amenities, images, availableDates with capacity per date, optional guideInfo (for TOUR_PACKAGE: guide name, experience, languages, contact)
+    - Create calls `POST /api/v1/provider/listings`; update calls `PUT /api/v1/provider/listings/:id`
+    - _Requirements: 11.3–11.6_
+  - [ ] 18.4 Implement `frontend/app/(provider)/bookings/page.tsx` — incoming bookings table with tourist name, contact, dates, guest count, status; "Accept" and "Reject" (with reason input) buttons; updates via Socket.io; calls accept/reject endpoints
+    - _Requirements: 12.1–12.5_
+
+- [ ] 19. Admin pages — frontend
+  - [ ] 19.1 Implement `frontend/app/(admin)/dashboard/page.tsx` — stats cards (total tourists, verified providers, active listings, bookings by status); real-time activity log list (auto-scrolling); calls `GET /api/v1/admin/stats` and `GET /api/v1/admin/activity-log`
+    - _Requirements: 16.1, 16.2_
+  - [ ] 19.2 Implement `frontend/app/(admin)/destinations/page.tsx` — searchable destinations table with "Add", "Edit", "Delete" actions; add/edit uses `DestinationFormModal` with all required fields including GPS coordinate inputs and Leaflet map picker
+    - _Requirements: 14.2, 14.3, 14.4_
+  - [ ] 19.3 Implement `frontend/app/(admin)/providers/page.tsx` — table of all provider registrations with status badges; "Verify" and "Reject" (with reason) buttons; links to submitted documentation URLs; calls verify/reject endpoints and shows real-time status updates
+    - _Requirements: 15.1, 15.2, 15.3_
+  - [ ] 19.4 Implement `frontend/app/(admin)/listings/page.tsx` — tabbed view (Pending / All); table with listing name, provider, category, price, status; "Approve" and "Reject" (with reason) buttons for pending; calls listing moderation endpoints
+    - _Requirements: 15.4, 15.5, 15.6_
+  - [ ] 19.5 Implement `frontend/app/(admin)/moderation/page.tsx` — searchable bookings table with filters (status, date range, tourist, provider); calls `GET /api/v1/admin/bookings`; review management section: list reviews with "Remove" button that calls `DELETE /api/v1/admin/reviews/:id`; tourist accounts table with "Deactivate" and "Delete" actions
+    - _Requirements: 14.1, 16.3, 16.4, 16.5_
+
+- [ ] 20. Checkpoint — full stack integrated
+  - Ensure all tests pass. Smoke-test the three primary user flows manually. Ask the user if questions arise.
+
+- [ ] 21. Property-based tests — registration and auth
+  - [ ]* 21.1 Write property test for registration uniqueness invariant (Property 1)
+    - Tag: `// Feature: smart-tourism-management, Property 1: Registration uniqueness invariant`
+    - File: `backend/__tests__/properties/auth.property.test.ts`
+    - Arbitrary: `fc.emailAddress()`; register once, attempt register again with same email; verify 409 and total accounts with that email = 1
+    - _Requirements: 1.2, 1.3_
+
+- [ ] 22. Integration tests
+  - [ ]* 22.1 Write integration test for destination weather display
+    - File: `backend/__tests__/integration/weather.integration.test.ts`
+    - Mock OpenWeatherMap; verify `GET /api/v1/destinations/:id/weather` surfaces temperature, description, humidity from mock response
+    - _Requirements: 2.4_
+  - [ ]* 22.2 Write integration test for chatbot destination context
+    - File: `backend/__tests__/integration/chatbot.integration.test.ts`
+    - Mock OpenAI; seed a known destination; ask chatbot about it; verify response references destination name/facts from catalog
+    - _Requirements: 8.3_
+  - [ ]* 22.3 Write integration test for real-time notification delivery
+    - File: `backend/__tests__/integration/notification.integration.test.ts`
+    - Connect test Socket.io client; trigger booking state change via API; verify client receives `notification` event with correct type and metadata
+    - _Requirements: 6.2, 6.3, 12.1_
+  - [ ]* 22.4 Write integration test for activity log events
+    - File: `backend/__tests__/integration/activitylog.integration.test.ts`
+    - Perform registration, booking creation, and listing submission; call `GET /api/v1/admin/activity-log`; verify each event appears in the log
+    - _Requirements: 16.2_
+
+- [ ] 23. E2E tests — Playwright
+  - [ ]* 23.1 Write E2E test: Tourist registration → destination search → booking creation
+    - File: `e2e/tourist-flow.spec.ts`
+    - Steps: register tourist → log in → search destinations → open detail page → search accommodation → create booking → verify booking appears with PENDING status in bookings page
+    - _Requirements: 1.1, 1.2, 2.2, 2.3, 5.1, 6.1_
+  - [ ]* 23.2 Write E2E test: Service provider registration → listing creation → booking acceptance
+    - File: `e2e/provider-flow.spec.ts`
+    - Steps: register provider → admin approves (via API shortcut) → log in as provider → create listing → tourist creates booking (via API) → provider accepts booking → verify booking status changes to CONFIRMED on tourist page
+    - _Requirements: 11.1, 11.3, 12.1, 12.2_
+  - [ ]* 23.3 Write E2E test: Administrator destination creation → provider verification → listing approval
+    - File: `e2e/admin-flow.spec.ts`
+    - Steps: log in as admin → create destination → verify provider registration → approve listing → verify listing appears in tourist search results
+    - _Requirements: 14.2, 15.2, 15.5_
+
+- [ ] 24. Final checkpoint
+  - Ensure all tests pass across unit, property, integration, and E2E suites. Verify build compiles with no TypeScript errors (`tsc --noEmit`). Ask the user if questions arise.
+
+---
+
+## Notes
+
+- Tasks marked with `*` are optional and can be skipped for a faster MVP
+- Each property test is tagged with its property number and requirement reference for traceability
+- Checkpoints at tasks 11, 14, 20, and 24 ensure incremental validation
+- All AI calls use a 4.5 s timeout; sentiment failures default to `NEUTRAL`
+- The monorepo shares types via `packages/shared`; import as `@smart-tourism/shared`
+- Backend property tests mock OpenAI, OpenWeatherMap, and Socket.io to stay fast and deterministic
+- Run property tests with: `jest --testPathPattern="properties" --runInBand`
+- Run E2E tests with: `playwright test` (requires running dev server)

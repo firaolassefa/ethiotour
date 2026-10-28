@@ -1,0 +1,343 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Users & Auth ──────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(TOURIST)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tourist         Tourist?
+  serviceProvider ServiceProvider?
+  refreshTokens   RefreshToken[]
+}
+
+enum Role {
+  TOURIST
+  SERVICE_PROVIDER
+  ADMIN
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─── Tourist ───────────────────────────────────────────────────
+
+model Tourist {
+  id                    String    @id @default(uuid())
+  userId                String    @unique
+  name                  String
+  age                   Int?
+  preferredActivities   String[]
+  budgetMin             Float?
+  budgetMax             Float?
+  preferredDateFrom     DateTime?
+  preferredDateTo       DateTime?
+  preferredDestinations String[]
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookings           Booking[]
+  reviews            Review[]
+  itineraries        Itinerary[]
+  savedDestinations  SavedDestination[]
+  recommendationLogs RecommendationLog[]
+}
+
+// ─── Service Provider ──────────────────────────────────────────
+
+model ServiceProvider {
+  id           String         @id @default(uuid())
+  userId       String         @unique
+  businessName String
+  businessType BusinessType
+  contactEmail String
+  contactPhone String
+  address      String?
+  docUrls      String[]
+  status       ProviderStatus @default(PENDING)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listings ServiceListing[]
+  guides   TourGuide[]
+}
+
+enum BusinessType {
+  HOTEL
+  TOUR_OPERATOR
+  TRANSPORTATION
+}
+
+enum ProviderStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+// ─── Destination ───────────────────────────────────────────────
+
+model Destination {
+  id                String   @id @default(uuid())
+  name              String
+  description       String
+  category          String
+  region            String
+  latitude          Float
+  longitude         Float
+  images            String[]
+  activities        String[]
+  emergencyContacts Json     // [{ name: string, phone: string }]
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  reviews         Review[]
+  savedByTourists SavedDestination[]
+  recommendations RecommendationLog[]
+}
+
+model SavedDestination {
+  id            String   @id @default(uuid())
+  touristId     String
+  destinationId String
+  savedAt       DateTime @default(now())
+
+  tourist     Tourist     @relation(fields: [touristId], references: [id], onDelete: Cascade)
+  destination Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+
+  @@unique([touristId, destinationId])
+}
+
+// ─── Service Listings ──────────────────────────────────────────
+
+model ServiceListing {
+  id              String          @id @default(uuid())
+  providerId      String
+  name            String
+  description     String
+  category        ListingCategory
+  price           Float
+  destinationId   String?
+  status          ListingStatus   @default(PENDING)
+  availableDates  Json            // [{ date: string, capacity: number, booked: number }]
+  amenities       String[]
+  images          String[]
+  guideInfo       Json?           // { name, experience, languages, contact } for tours
+  rejectionReason String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  provider ServiceProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+  reviews  Review[]
+}
+
+enum ListingCategory {
+  ACCOMMODATION
+  TOUR_PACKAGE
+  TRANSPORTATION
+}
+
+enum ListingStatus {
+  PENDING
+  ACTIVE
+  REJECTED
+}
+
+// ─── Bookings ──────────────────────────────────────────────────
+
+model Booking {
+  id              String        @id @default(uuid())
+  touristId       String
+  listingId       String
+  status          BookingStatus @default(PENDING)
+  startDate       DateTime
+  endDate         DateTime
+  guestCount      Int
+  rejectionReason String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  tourist Tourist        @relation(fields: [touristId], references: [id], onDelete: Cascade)
+  listing ServiceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  review  Review?
+  payment Payment?
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  CANCELLED
+}
+
+// ─── Reviews ───────────────────────────────────────────────────
+
+model Review {
+  id            String    @id @default(uuid())
+  touristId     String
+  bookingId     String    @unique
+  listingId     String?
+  destinationId String?
+  rating        Int       // 1-5
+  text          String
+  sentiment     Sentiment?
+  isVisible     Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+
+  tourist     Tourist         @relation(fields: [touristId], references: [id], onDelete: Cascade)
+  booking     Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  listing     ServiceListing? @relation(fields: [listingId], references: [id])
+  destination Destination?    @relation(fields: [destinationId], references: [id])
+}
+
+enum Sentiment {
+  POSITIVE
+  NEGATIVE
+  NEUTRAL
+}
+
+// ─── Itineraries ───────────────────────────────────────────────
+
+model Itinerary {
+  id                 String   @id @default(uuid())
+  touristId          String
+  destination        String
+  startDate          DateTime
+  durationDays       Int
+  budget             Float
+  totalEstimatedCost Float
+  days               Json     // ItineraryDay[]
+  createdAt          DateTime @default(now())
+
+  tourist Tourist @relation(fields: [touristId], references: [id], onDelete: Cascade)
+}
+
+// ─── AI / Recommendations ──────────────────────────────────────
+
+model RecommendationLog {
+  id            String   @id @default(uuid())
+  touristId     String
+  destinationId String
+  dismissed     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  tourist     Tourist     @relation(fields: [touristId], references: [id], onDelete: Cascade)
+  destination Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+}
+
+// ─── Chatbot Sessions ──────────────────────────────────────────
+
+model ChatSession {
+  id        String        @id @default(uuid())
+  touristId String
+  messages  ChatMessage[]
+  createdAt DateTime      @default(now())
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid())
+  sessionId String
+  role      ChatRole
+  content   String
+  createdAt DateTime @default(now())
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+}
+
+// ─── Notifications ─────────────────────────────────────────────
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  type      NotificationType
+  message   String
+  isRead    Boolean          @default(false)
+  metadata  Json?
+  createdAt DateTime         @default(now())
+}
+
+enum NotificationType {
+  BOOKING_CREATED
+  BOOKING_CONFIRMED
+  BOOKING_REJECTED
+  BOOKING_CANCELLED
+  PROVIDER_VERIFIED
+  PROVIDER_REJECTED
+  LISTING_APPROVED
+  LISTING_REJECTED
+  REVIEW_REMOVED
+  ACCOUNT_DEACTIVATED
+  PAYMENT_COMPLETED
+  PAYMENT_FAILED
+}
+
+// ─── Payments (Chapa) ─────────────────────────────────────────
+
+model Payment {
+  id               String        @id @default(uuid())
+  bookingId        String        @unique
+  txRef            String        @unique
+  amount           Float
+  currency         String        @default("ETB")
+  status           PaymentStatus @default(PENDING)
+  provider         String        @default("CHAPA")
+  chapaReference   String?
+  paidAt           DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+// ─── Tour Guides ───────────────────────────────────────────────
+
+model TourGuide {
+  id          String   @id @default(uuid())
+  providerId  String
+  name        String
+  email       String?
+  phone       String?
+  languages   String[]
+  experience  String
+  specialties String[]
+  bio         String?
+  photoUrl    String?
+  isAvailable Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  provider ServiceProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+}
