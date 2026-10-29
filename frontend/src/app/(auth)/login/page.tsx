@@ -48,27 +48,27 @@ export default function LoginPage() {
           className="absolute inset-0 h-full w-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-br from-gray-950/80 via-gray-950/50 to-primary-900/60" />
-        <div className="relative z-10 flex flex-col justify-between p-12 w-full">
+        <div className="relative z-10 flex flex-col justify-between p-8 w-full">
           <div className="flex items-center gap-2">
-            <span className="text-2xl">🦁</span>
-            <span className="text-2xl font-bold text-white">
+            <span className="text-xl">🦁</span>
+            <span className="text-xl font-bold text-white">
               Ethio<span className="text-primary-400">Tour</span>
             </span>
           </div>
 
           <div>
-            <h2 className="text-4xl font-extrabold leading-tight text-white">
+            <h2 className="text-3xl font-extrabold leading-snug text-white">
               Discover the soul<br />of Ethiopia
             </h2>
-            <p className="mt-3 text-white/60 leading-relaxed">
-              Book verified hotels, choose licensed tour guides,<br />
+            <p className="mt-2 text-sm text-white/60 leading-relaxed">
+              Book verified hotels, choose licensed tour guides,
               and plan your perfect Ethiopian journey with AI.
             </p>
 
             {/* Destination preview chips */}
-            <div className="mt-8 flex flex-wrap gap-2">
+            <div className="mt-5 flex flex-wrap gap-1.5">
               {["🏛 Lalibela", "🌋 Danakil", "🦁 Simien Mountains", "🏙 Addis Ababa", "🏺 Axum", "🌿 Omo Valley"].map((d) => (
-                <span key={d} className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs text-white/70 backdrop-blur-sm">
+                <span key={d} className="rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-xs text-white/70 backdrop-blur-sm">
                   {d}
                 </span>
               ))}
@@ -78,21 +78,21 @@ export default function LoginPage() {
       </div>
 
       {/* ── Right login panel ────────────────────────────────── */}
-      <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
-        <div className="w-full max-w-md">
+      <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-8 sm:px-6 sm:py-10">
+        <div className="w-full max-w-sm">
 
           {/* Mobile logo */}
-          <div className="mb-8 flex items-center gap-2 lg:hidden">
+          <div className="mb-6 flex items-center gap-2 lg:hidden">
             <span className="text-xl">🦁</span>
             <span className="text-xl font-bold text-white">
               Ethio<span className="text-primary-400">Tour</span>
             </span>
           </div>
 
-          <h1 className="text-3xl font-extrabold text-white">Welcome back</h1>
-          <p className="mt-2 text-gray-400">Sign in to continue your journey.</p>
+          <h1 className="text-2xl font-extrabold text-white sm:text-3xl">Welcome back</h1>
+          <p className="mt-1.5 text-sm text-gray-400">Sign in to continue your journey.</p>
 
-          <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
                 Email Address

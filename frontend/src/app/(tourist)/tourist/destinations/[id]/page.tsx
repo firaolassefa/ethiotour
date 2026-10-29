@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import api from "@/lib/api";
+import { splitPrice } from "@/lib/price";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -111,7 +112,9 @@ function BookingModal({
         <div className="mb-4 flex items-start justify-between">
           <div>
             <h2 className="text-lg font-bold text-gray-900">Book: {form.listingName}</h2>
-            <p className="text-sm text-primary-600 font-semibold">${form.price} / person</p>
+            <p className="text-sm font-semibold text-primary-600">
+              {splitPrice(form.price).usd} <span className="text-gray-400 font-normal">/ {splitPrice(form.price).etb}</span>
+            </p>
           </div>
           <button onClick={onClose} className="rounded-full p-1 hover:bg-gray-100 text-gray-400">✕</button>
         </div>
@@ -587,7 +590,10 @@ function ListingCard({
           </p>
         )}
         <div className="mt-auto flex items-center justify-between pt-3">
-          <span className="font-bold text-primary-600">${listing.price}<span className="text-xs font-normal text-gray-400">/person</span></span>
+          <div>
+            <span className="font-bold text-primary-600">{splitPrice(listing.price).usd}</span>
+            <span className="ml-1 text-xs text-gray-400">{splitPrice(listing.price).etb}/person</span>
+          </div>
           <button
             onClick={onBook}
             className="rounded-lg bg-primary-500 px-4 py-1.5 text-sm font-semibold text-white hover:bg-primary-600"
@@ -625,7 +631,10 @@ function GuideCard({ guide, onBook }: { guide: TourGuide; onBook: () => void }) 
             <p className="text-xs text-gray-400">{guide.provider.businessName}</p>
           </div>
           {lowestPrice !== null && (
-            <span className="flex-shrink-0 font-bold text-primary-600 text-sm">${lowestPrice}<span className="text-xs font-normal text-gray-400">/trip</span></span>
+            <div className="flex-shrink-0 text-right">
+              <span className="font-bold text-primary-600 text-sm">{splitPrice(lowestPrice).usd}</span>
+              <span className="block text-xs text-gray-400">{splitPrice(lowestPrice).etb}/trip</span>
+            </div>
           )}
         </div>
 

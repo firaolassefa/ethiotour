@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import api from "@/lib/api";
+import { splitPrice } from "@/lib/price";
 
 interface Listing {
   id: string;
@@ -114,7 +115,10 @@ export default function AdminListingsPage() {
                   <td className="px-4 py-3 text-gray-600">{l.provider.businessName}</td>
                   <td className="px-4 py-3 text-gray-500">{l.destination ? `${l.destination.name}, ${l.destination.region}` : "—"}</td>
                   <td className="px-4 py-3 text-gray-500">{l.category.replace("_", " ")}</td>
-                  <td className="px-4 py-3 font-medium">${l.price}</td>
+                  <td className="px-4 py-3">
+                    <span className="font-medium">{splitPrice(l.price).usd}</span>
+                    <span className="block text-xs text-gray-400">{splitPrice(l.price).etb}</span>
+                  </td>
                   <td className="px-4 py-3 text-gray-500">{l._count?.bookings ?? 0}</td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_COLORS[l.status] ?? ""}`}>{l.status}</span>

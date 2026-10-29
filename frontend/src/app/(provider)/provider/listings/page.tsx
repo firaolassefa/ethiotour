@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import api from "@/lib/api";
+import { splitPrice } from "@/lib/price";
 
 interface Listing {
   id: string;
@@ -175,7 +176,10 @@ export default function ProviderListingsPage() {
                   <td className="px-4 py-3 font-medium text-gray-800">{l.name}</td>
                   <td className="px-4 py-3 text-gray-500">{l.category.replace("_", " ")}</td>
                   <td className="px-4 py-3 text-gray-500">{destName(l.destinationId)}</td>
-                  <td className="px-4 py-3">${l.price}</td>
+                  <td className="px-4 py-3">
+                    <span className="font-medium">{splitPrice(l.price).usd}</span>
+                    <span className="block text-xs text-gray-400">{splitPrice(l.price).etb}</span>
+                  </td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_COLORS[l.status] ?? ""}`}>{l.status}</span>
                     {l.status === "PENDING" && <p className="text-xs text-gray-400 mt-0.5">Awaiting admin approval</p>}
@@ -218,6 +222,7 @@ export default function ProviderListingsPage() {
                   <input required type="number" min="0" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
                     placeholder="Per night / per person"
                     className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-secondary-500 focus:outline-none" />
+                  {form.price && <p className="mt-0.5 text-xs text-gray-400">≈ {(parseFloat(form.price) * 57).toLocaleString()} ETB</p>}
                 </div>
                 <div>
                   <label className="mb-1 block text-sm font-medium text-gray-700">Destination *</label>

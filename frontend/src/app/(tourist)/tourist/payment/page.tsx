@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import api from "@/lib/api";
+import { USD_TO_ETB } from "@/lib/price";
 
 interface Booking {
   id: string;
@@ -86,8 +87,8 @@ export default function PaymentPage() {
             <div className="flex justify-between"><span className="text-gray-500">Check-in</span><span>{new Date(booking.startDate).toLocaleDateString()}</span></div>
             <div className="flex justify-between"><span className="text-gray-500">Check-out</span><span>{new Date(booking.endDate).toLocaleDateString()}</span></div>
             <div className="flex justify-between"><span className="text-gray-500">Guests</span><span>{booking.guestCount}</span></div>
-            <div className="flex justify-between"><span className="text-gray-500">Price/unit</span><span>${booking.listing.price}</span></div>
-            <div className="mt-2 flex justify-between border-t pt-2 font-bold"><span>Total</span><span className="text-primary-600">{(total * 56).toLocaleString()} ETB (~${total})</span></div>
+            <div className="flex justify-between"><span className="text-gray-500">Price/unit</span><span>${booking.listing.price} / {(booking.listing.price * USD_TO_ETB).toLocaleString()} ETB</span></div>
+            <div className="mt-2 flex justify-between border-t pt-2 font-bold"><span>Total</span><span className="text-primary-600">{(total * USD_TO_ETB).toLocaleString()} ETB <span className="font-normal text-gray-400">(~${total})</span></span></div>
           </div>
         </div>
 

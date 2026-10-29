@@ -108,33 +108,33 @@ export default function RegisterPage() {
           className="absolute inset-0 h-full w-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-br from-gray-950/80 via-gray-950/50 to-primary-900/60" />
-        <div className="relative z-10 flex flex-col justify-between p-12">
+        <div className="relative z-10 flex flex-col justify-between p-8">
           {/* Logo */}
           <div className="flex items-center gap-2">
-            <span className="text-2xl">🦁</span>
-            <span className="text-2xl font-bold text-white">
+            <span className="text-xl">🦁</span>
+            <span className="text-xl font-bold text-white">
               Ethio<span className="text-primary-400">Tour</span>
             </span>
           </div>
 
           {/* Quote */}
           <div>
-            <blockquote className="text-2xl font-light leading-relaxed text-white/90">
+            <blockquote className="text-xl font-light leading-relaxed text-white/90">
               "Ethiopia is not just a destination —
               it's an experience that stays with you forever."
             </blockquote>
-            <p className="mt-4 text-white/50 text-sm">— The EthioTour Team</p>
+            <p className="mt-2 text-white/50 text-xs">— The EthioTour Team</p>
 
             {/* Stats */}
-            <div className="mt-10 grid grid-cols-3 gap-6">
+            <div className="mt-6 grid grid-cols-3 gap-4">
               {[
                 { v: "6+", l: "Destinations" },
                 { v: "3K+", l: "Years History" },
                 { v: "100%", l: "Local Guides" },
               ].map(({ v, l }) => (
                 <div key={l}>
-                  <p className="text-2xl font-bold text-primary-400">{v}</p>
-                  <p className="text-sm text-white/50">{l}</p>
+                  <p className="text-xl font-bold text-primary-400">{v}</p>
+                  <p className="text-xs text-white/50">{l}</p>
                 </div>
               ))}
             </div>
@@ -143,11 +143,11 @@ export default function RegisterPage() {
       </div>
 
       {/* ── Right panel (form) ──────────────────────────────── */}
-      <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-12">
+      <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-8 sm:px-6 sm:py-10">
         <div className="w-full max-w-md">
 
           {/* Mobile logo */}
-          <div className="mb-8 flex items-center gap-2 lg:hidden">
+          <div className="mb-6 flex items-center gap-2 lg:hidden">
             <span className="text-xl">🦁</span>
             <span className="text-xl font-bold text-white">
               Ethio<span className="text-primary-400">Tour</span>
@@ -272,28 +272,28 @@ export default function RegisterPage() {
                   </div>
                   <div />
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">Budget Min (USD)</label>
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">Budget Min</label>
                     <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">$</span>
                       <input
                         type="number" min={0} value={tf.budgetMin}
                         onChange={(e) => setTf((f) => ({ ...f, budgetMin: e.target.value }))}
                         placeholder="500"
-                        className="w-full rounded-xl border border-white/10 bg-white/5 pl-7 pr-4 py-3 text-sm text-white placeholder-gray-500 focus:border-primary-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-3 text-sm text-white placeholder-gray-500 focus:border-primary-500 focus:outline-none"
                       />
                     </div>
+                    {tf.budgetMin && <p className="mt-0.5 text-xs text-gray-500">≈ {(parseFloat(tf.budgetMin) * 57).toLocaleString()} ETB</p>}
                   </div>
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">Budget Max (USD)</label>
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">Budget Max</label>
                     <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">$</span>
                       <input
                         type="number" min={0} value={tf.budgetMax}
                         onChange={(e) => setTf((f) => ({ ...f, budgetMax: e.target.value }))}
                         placeholder="3000"
-                        className="w-full rounded-xl border border-white/10 bg-white/5 pl-7 pr-4 py-3 text-sm text-white placeholder-gray-500 focus:border-primary-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-3 text-sm text-white placeholder-gray-500 focus:border-primary-500 focus:outline-none"
                       />
                     </div>
+                    {tf.budgetMax && <p className="mt-0.5 text-xs text-gray-500">≈ {(parseFloat(tf.budgetMax) * 57).toLocaleString()} ETB</p>}
                   </div>
                 </div>
               </div>

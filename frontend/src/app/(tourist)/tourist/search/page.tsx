@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import api from "@/lib/api";
+import { splitPrice } from "@/lib/price";
 
 type Tab = "hotels" | "tours" | "transport";
 
@@ -229,7 +230,10 @@ export default function SearchPage() {
               </p>
             )}
             <div className="mt-3 flex items-center justify-between">
-              <span className="font-bold text-primary-600">${listing.price}</span>
+              <div>
+                <span className="font-bold text-primary-600">{splitPrice(listing.price).usd}</span>
+                <span className="block text-xs text-gray-400">{splitPrice(listing.price).etb}</span>
+              </div>
               <div className="flex items-center gap-1 text-sm text-gray-500">
                 <span className="text-yellow-400">★</span>
                 {listing.averageRating.toFixed(1)}
