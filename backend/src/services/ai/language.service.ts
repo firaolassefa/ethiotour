@@ -30,67 +30,133 @@ export type TranslationResponse = TranslationResult | TranslationError;
 
 const PHRASE_DICT: Record<string, { amharic: string; category: string }> = {
   // Greetings
-  "hello":                    { amharic: "ሰላም (Selam)",                           category: "greetings" },
-  "good morning":             { amharic: "እንደምን አደሩ (Endemin aderu)",              category: "greetings" },
-  "good evening":             { amharic: "እንደምን ዋሉ (Endemin walu)",               category: "greetings" },
-  "goodbye":                  { amharic: "ቸር ይስጥልኝ (Cher yistiligni)",            category: "greetings" },
-  "how are you":              { amharic: "እንደምን ነህ? (Endemin neh?)",              category: "greetings" },
-  "my name is":               { amharic: "ስሜ ... ነው (Sime ... new)",              category: "greetings" },
+  hello: { amharic: "ሰላም (Selam)", category: "greetings" },
+  "good morning": {
+    amharic: "እንደምን አደሩ (Endemin aderu)",
+    category: "greetings",
+  },
+  "good evening": { amharic: "እንደምን ዋሉ (Endemin walu)", category: "greetings" },
+  goodbye: { amharic: "ቸር ይስጥልኝ (Cher yistiligni)", category: "greetings" },
+  "how are you": { amharic: "እንደምን ነህ? (Endemin neh?)", category: "greetings" },
+  "my name is": { amharic: "ስሜ ... ነው (Sime ... new)", category: "greetings" },
 
   // Politeness
-  "thank you":                { amharic: "አመሰግናለሁ (Amesegnalehu)",               category: "greetings" },
-  "please":                   { amharic: "እባክዎ (Ebakwo)",                          category: "greetings" },
-  "excuse me":                { amharic: "ይቅርታ (Yikirta)",                        category: "greetings" },
-  "sorry":                    { amharic: "ይቅርታ (Yikirta)",                        category: "greetings" },
-  "yes":                      { amharic: "አዎ (Awo)",                               category: "greetings" },
-  "no":                       { amharic: "አይ (Ay)",                                category: "greetings" },
+  "thank you": { amharic: "አመሰግናለሁ (Amesegnalehu)", category: "greetings" },
+  please: { amharic: "እባክዎ (Ebakwo)", category: "greetings" },
+  "excuse me": { amharic: "ይቅርታ (Yikirta)", category: "greetings" },
+  sorry: { amharic: "ይቅርታ (Yikirta)", category: "greetings" },
+  yes: { amharic: "አዎ (Awo)", category: "greetings" },
+  no: { amharic: "አይ (Ay)", category: "greetings" },
 
   // Directions
-  "where is the hotel":       { amharic: "ሆቴሉ የት ነው? (Hotelu yet new?)",          category: "directions" },
-  "where is the restaurant":  { amharic: "ሬስቶራንቱ የት ነው? (Restorantu yet new?)",   category: "directions" },
-  "where is the toilet":      { amharic: "ሽንት ቤቱ የት ነው? (Shint betu yet new?)",   category: "directions" },
-  "where is the airport":     { amharic: "አውሮፕላን ጣቢያ የት ነው? (Awropplan tabiya yet new?)", category: "directions" },
-  "turn left":                { amharic: "ወደ ግራ ዞር (Wede gra zor)",              category: "directions" },
-  "turn right":               { amharic: "ወደ ቀኝ ዞር (Wede qen zor)",             category: "directions" },
-  "straight ahead":           { amharic: "ቀጥ ብሎ ሂድ (Qet bilo hid)",              category: "directions" },
+  "where is the hotel": {
+    amharic: "ሆቴሉ የት ነው? (Hotelu yet new?)",
+    category: "directions",
+  },
+  "where is the restaurant": {
+    amharic: "ሬስቶራንቱ የት ነው? (Restorantu yet new?)",
+    category: "directions",
+  },
+  "where is the toilet": {
+    amharic: "ሽንት ቤቱ የት ነው? (Shint betu yet new?)",
+    category: "directions",
+  },
+  "where is the airport": {
+    amharic: "አውሮፕላን ጣቢያ የት ነው? (Awropplan tabiya yet new?)",
+    category: "directions",
+  },
+  "turn left": { amharic: "ወደ ግራ ዞር (Wede gra zor)", category: "directions" },
+  "turn right": { amharic: "ወደ ቀኝ ዞር (Wede qen zor)", category: "directions" },
+  "straight ahead": {
+    amharic: "ቀጥ ብሎ ሂድ (Qet bilo hid)",
+    category: "directions",
+  },
 
   // Food
-  "i am hungry":              { amharic: "ሆዴ ታርቧል (Hode tarbwal)",               category: "food" },
-  "water":                    { amharic: "ውሃ (Wuha)",                              category: "food" },
-  "coffee":                   { amharic: "ቡና (Buna)",                              category: "food" },
-  "injera":                   { amharic: "እንጀራ (Injera)",                         category: "food" },
-  "the food is delicious":    { amharic: "ምግቡ ጣፋጭ ነው (Migbu tafafach new)",      category: "food" },
-  "i am vegetarian":          { amharic: "채식주의자 ነኝ (Vegetarian negn)",         category: "food" },
-  "what ethiopian food should i try": { amharic: "ምን የኢትዮጵያ ምግብ ልሞክር? (Min ye-Ethiopia migb limokir?)", category: "food" },
+  "i am hungry": { amharic: "ሆዴ ታርቧል (Hode tarbwal)", category: "food" },
+  water: { amharic: "ውሃ (Wuha)", category: "food" },
+  coffee: { amharic: "ቡና (Buna)", category: "food" },
+  injera: { amharic: "እንጀራ (Injera)", category: "food" },
+  "the food is delicious": {
+    amharic: "ምግቡ ጣፋጭ ነው (Migbu tafafach new)",
+    category: "food",
+  },
+  "i am vegetarian": {
+    amharic: "채식주의자 ነኝ (Vegetarian negn)",
+    category: "food",
+  },
+  "what ethiopian food should i try": {
+    amharic: "ምን የኢትዮጵያ ምግብ ልሞክር? (Min ye-Ethiopia migb limokir?)",
+    category: "food",
+  },
 
   // Accommodation
-  "i have a reservation":     { amharic: "ቦታ ቀድሜ ይዤ ነበር (Bota qedme yizhe neber)", category: "accommodation" },
-  "how much per night":       { amharic: "በአንድ ሌሊት ስንት ነው? (Be-and lelit sint new?)", category: "accommodation" },
-  "check in":                 { amharic: "መግቢያ (Megbiya)",                          category: "accommodation" },
-  "check out":                { amharic: "መውጫ (Mewcha)",                            category: "accommodation" },
+  "i have a reservation": {
+    amharic: "ቦታ ቀድሜ ይዤ ነበር (Bota qedme yizhe neber)",
+    category: "accommodation",
+  },
+  "how much per night": {
+    amharic: "በአንድ ሌሊት ስንት ነው? (Be-and lelit sint new?)",
+    category: "accommodation",
+  },
+  "check in": { amharic: "መግቢያ (Megbiya)", category: "accommodation" },
+  "check out": { amharic: "መውጫ (Mewcha)", category: "accommodation" },
 
   // Emergencies
-  "i need help":              { amharic: "እርዳታ ያስፈልገኛል (Irdata yasfelignal)",     category: "emergencies" },
-  "please call a doctor":     { amharic: "እባክዎ ዶክተር ይጥሩ (Ebakwo dokter yitru)",  category: "emergencies" },
-  "call the police":          { amharic: "ፖሊስ ይጥሩ (Polis yitru)",                category: "emergencies" },
-  "i am lost":                { amharic: "መንገዴን ጠፋ (Mengeden tefa)",              category: "emergencies" },
-  "i am sick":                { amharic: "ታምሜ ነኝ (Tamme negn)",                    category: "emergencies" },
+  "i need help": {
+    amharic: "እርዳታ ያስፈልገኛል (Irdata yasfelignal)",
+    category: "emergencies",
+  },
+  "please call a doctor": {
+    amharic: "እባክዎ ዶክተር ይጥሩ (Ebakwo dokter yitru)",
+    category: "emergencies",
+  },
+  "call the police": {
+    amharic: "ፖሊስ ይጥሩ (Polis yitru)",
+    category: "emergencies",
+  },
+  "i am lost": { amharic: "መንገዴን ጠፋ (Mengeden tefa)", category: "emergencies" },
+  "i am sick": { amharic: "ታምሜ ነኝ (Tamme negn)", category: "emergencies" },
 
   // Travel
-  "how much does this cost":  { amharic: "ይህ ስንት ነው? (Yih sint new?)",            category: "travel" },
-  "how much":                 { amharic: "ስንት ነው? (Sint new?)",                    category: "travel" },
-  "i want to visit lalibela": { amharic: "ላሊበላ መጎብኘት እፈልጋለሁ (Lalibela megobnet ifelgalehu)", category: "travel" },
-  "what time does the tour start": { amharic: "ጉብኝቱ መቼ ይጀምራል? (Gubinyitu meche yijemliral?)", category: "travel" },
-  "i need a guide":           { amharic: "ጋይድ ያስፈልገኛል (Guide yasfelignal)",      category: "travel" },
-  "take me to":               { amharic: "ወደ ... ውሰደኝ (Wede ... wisedenyi)",      category: "travel" },
+  "how much does this cost": {
+    amharic: "ይህ ስንት ነው? (Yih sint new?)",
+    category: "travel",
+  },
+  "how much": { amharic: "ስንት ነው? (Sint new?)", category: "travel" },
+  "i want to visit lalibela": {
+    amharic: "ላሊበላ መጎብኘት እፈልጋለሁ (Lalibela megobnet ifelgalehu)",
+    category: "travel",
+  },
+  "what time does the tour start": {
+    amharic: "ጉብኝቱ መቼ ይጀምራል? (Gubinyitu meche yijemliral?)",
+    category: "travel",
+  },
+  "i need a guide": {
+    amharic: "ጋይድ ያስፈልገኛል (Guide yasfelignal)",
+    category: "travel",
+  },
+  "take me to": {
+    amharic: "ወደ ... ውሰደኝ (Wede ... wisedenyi)",
+    category: "travel",
+  },
 
   // Culture
-  "happy new year":           { amharic: "መልካም አዲስ ዓመት (Melkam Addis Amet)",    category: "culture" },
-  "timkat":                   { amharic: "ጥምቀት — Ethiopian Epiphany festival",    category: "culture" },
-  "enkutatash":               { amharic: "እንቁጣጣሽ — Ethiopian New Year",          category: "culture" },
+  "happy new year": {
+    amharic: "መልካም አዲስ ዓመት (Melkam Addis Amet)",
+    category: "culture",
+  },
+  timkat: {
+    amharic: "ጥምቀት — Ethiopian Epiphany festival",
+    category: "culture",
+  },
+  enkutatash: { amharic: "እንቁጣጣሽ — Ethiopian New Year", category: "culture" },
 };
 
-function findPhrase(phrase: string, direction: "en-am" | "am-en"): TranslationResponse {
+function findPhrase(
+  phrase: string,
+  direction: "en-am" | "am-en",
+): TranslationResponse {
   if (direction === "en-am") {
     const key = phrase.toLowerCase().trim();
     const exact = PHRASE_DICT[key];
@@ -98,7 +164,7 @@ function findPhrase(phrase: string, direction: "en-am" | "am-en"): TranslationRe
 
     // Partial match
     const partialKey = Object.keys(PHRASE_DICT).find(
-      (k) => k.includes(key) || key.includes(k)
+      (k) => k.includes(key) || key.includes(k),
     );
     if (partialKey) {
       return {
@@ -114,14 +180,16 @@ function findPhrase(phrase: string, direction: "en-am" | "am-en"): TranslationRe
 
     return {
       error: "PHRASE_NOT_AVAILABLE",
-      suggestions: suggestions.length > 0
-        ? suggestions
-        : ["Hello", "Thank you", "I need help", "How much does this cost"],
+      suggestions:
+        suggestions.length > 0
+          ? suggestions
+          : ["Hello", "Thank you", "I need help", "How much does this cost"],
     };
   } else {
     // am-en: search by Amharic value
+    const normalized = phrase.trim().toLowerCase();
     const entry = Object.entries(PHRASE_DICT).find(([, v]) =>
-      v.amharic.toLowerCase().includes(phrase.toLowerCase())
+      v.amharic.toLowerCase().includes(normalized),
     );
     if (entry) {
       return { translation: entry[0], category: entry[1].category };
@@ -137,7 +205,7 @@ function findPhrase(phrase: string, direction: "en-am" | "am-en"): TranslationRe
 
 export async function translate(
   phrase: string,
-  direction: "en-am" | "am-en"
+  direction: "en-am" | "am-en",
 ): Promise<TranslationResponse> {
   // Use dictionary if OpenAI key is missing/placeholder
   const apiKey = env.OPENAI_API_KEY;
@@ -146,7 +214,7 @@ export async function translate(
   }
 
   const fromLang = direction === "en-am" ? "English" : "Amharic";
-  const toLang   = direction === "en-am" ? "Amharic" : "English";
+  const toLang = direction === "en-am" ? "Amharic" : "English";
 
   // When OpenAI is available, translate ANY phrase freely — like Google Translate.
   // Include phonetic pronunciation for Amharic output so tourists can speak it.
@@ -163,20 +231,26 @@ Never refuse to translate. If unsure, give your best translation.`;
   try {
     const response = await openai.chat.completions.create(
       {
-        model: "gpt-3.5-turbo",
+        model: "gpt-4o-mini",
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: phrase },
         ],
         temperature: 0.2,
       },
-      { signal: controller.signal }
+      { signal: controller.signal },
     );
 
     clearTimeout(timer);
-    const raw     = response.choices[0]?.message?.content ?? "{}";
+    const raw = response.choices[0]?.message?.content ?? "{}";
     const cleaned = raw.replace(/```(?:json)?\n?/g, "").trim();
-    return JSON.parse(cleaned) as TranslationResponse;
+    const parsed = JSON.parse(cleaned) as TranslationResult;
+    if (!parsed.translation || typeof parsed.translation !== "string")
+      throw new Error("Invalid translation response");
+    return {
+      translation: parsed.translation,
+      category: parsed.category || "general",
+    };
   } catch {
     clearTimeout(timer);
     // Fall back to dictionary rather than 503

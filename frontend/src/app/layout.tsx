@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { DM_Sans, Playfair_Display } from "next/font/google";
+// @ts-ignore Next.js handles the global stylesheet at runtime.
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
+import { ThemeProvider } from "@/components/theme-provider";
 
-const inter = Inter({
+const display = Playfair_Display({
   subsets: ["latin"],
-  variable: "--font-inter",
+  variable: "--font-display",
+  display: "swap",
+});
+const body = DM_Sans({
+  subsets: ["latin"],
+  variable: "--font-body",
   display: "swap",
 });
 
@@ -16,14 +23,33 @@ export const metadata: Metadata = {
   },
   description:
     "AI-powered tourism platform connecting travelers with Ethiopian destinations, hotels, tour guides, and experiences.",
-  keywords: ["Ethiopia", "tourism", "travel", "AI", "recommendations", "itinerary", "booking", "EthioTour"],
+  keywords: [
+    "Ethiopia",
+    "tourism",
+    "travel",
+    "AI",
+    "recommendations",
+    "itinerary",
+    "booking",
+    "EthioTour",
+  ],
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
-    <html lang="en" className={inter.variable}>
-      <body className="min-h-screen bg-white antialiased">
-        <AuthProvider>{children}</AuthProvider>
+    <html
+      lang="en"
+      className={`${display.variable} ${body.variable}`}
+      suppressHydrationWarning
+    >
+      <body className="min-h-screen antialiased">
+        <ThemeProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

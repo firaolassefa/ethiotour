@@ -1,12 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth";
-
+import { ToastNotice } from "@/components/ui/ToastNotice";
 export default function LoginPage() {
   const router = useRouter();
+  const [registered, setRegistered] = useState(false);
+  useEffect(() => {
+    setRegistered(
+      new URLSearchParams(window.location.search).get("registered") === "1",
+    );
+  }, []);
   const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,9 +34,14 @@ export default function LoginPage() {
       else if (role === "SERVICE_PROVIDER") router.push("/provider/dashboard");
       else router.push("/tourist/dashboard");
     } catch (err: unknown) {
+      const status = (err as { response?: { status?: number } })?.response
+        ?.status;
       setError(
-        (err as { response?: { data?: { error?: { message?: string } } } })
-          ?.response?.data?.error?.message ?? "Invalid email or password."
+        status === 401
+          ? "Invalid email or password. Check your details and try again."
+          : status && status >= 500
+            ? "Sign-in is temporarily unavailable. Please try again shortly."
+            : "We couldn't reach EthioTour. Check your connection and try again.",
       );
     } finally {
       setLoading(false);
@@ -38,12 +49,11 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-950 flex">
-
+    <main className="auth-page min-h-screen flex">
       {/* ── Left decorative panel ────────────────────────────── */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
+      <div className="auth-page__visual auth-page__visual--simien hidden lg:flex lg:w-1/2 relative overflow-hidden">
         <img
-          src="https://upload.wikimedia.org/wikipedia/commons/thumb/3/3a/Simien_mountains_Gelada.jpg/1200px-Simien_mountains_Gelada.jpg"
+          src="/images/destinations/simien.jpg"
           alt="Ethiopia"
           className="absolute inset-0 h-full w-full object-cover"
         />
@@ -58,17 +68,29 @@ export default function LoginPage() {
 
           <div>
             <h2 className="text-3xl font-extrabold leading-snug text-white">
-              Discover the soul<br />of Ethiopia
+              Discover the soul
+              <br />
+              of Ethiopia
             </h2>
             <p className="mt-2 text-sm text-white/60 leading-relaxed">
-              Book verified hotels, choose licensed tour guides,
-              and plan your perfect Ethiopian journey with AI.
+              Book verified hotels, choose licensed tour guides, and plan your
+              perfect Ethiopian journey with AI.
             </p>
 
             {/* Destination preview chips */}
             <div className="mt-5 flex flex-wrap gap-1.5">
-              {["🏛 Lalibela", "🌋 Danakil", "🦁 Simien Mountains", "🏙 Addis Ababa", "🏺 Axum", "🌿 Omo Valley"].map((d) => (
-                <span key={d} className="rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-xs text-white/70 backdrop-blur-sm">
+              {[
+                "🏛 Lalibela",
+                "🌋 Danakil",
+                "🦁 Simien Mountains",
+                "🏙 Addis Ababa",
+                "🏺 Axum",
+                "🌿 Omo Valley",
+              ].map((d) => (
+                <span
+                  key={d}
+                  className="rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-xs text-white/70 backdrop-blur-sm"
+                >
                   {d}
                 </span>
               ))}
@@ -78,8 +100,12 @@ export default function LoginPage() {
       </div>
 
       {/* ── Right login panel ────────────────────────────────── */}
-      <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-8 sm:px-6 sm:py-10">
+      <div className="auth-page__panel flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-8 sm:px-6 sm:py-10">
         <div className="w-full max-w-sm">
+          <ToastNotice message={error} onClose={() => setError("")} />
+          <Link href="/" className="auth-back">
+            ← Back to Explore
+          </Link>
 
           {/* Mobile logo */}
           <div className="mb-6 flex items-center gap-2 lg:hidden">
@@ -89,9 +115,22 @@ export default function LoginPage() {
             </span>
           </div>
 
-          <h1 className="text-2xl font-extrabold text-white sm:text-3xl">Welcome back</h1>
-          <p className="mt-1.5 text-sm text-gray-400">Sign in to continue your journey.</p>
+          <h1 className="text-2xl font-extrabold text-white sm:text-3xl">
+            Welcome back
+          </h1>
+          <p className="mt-1.5 text-sm text-gray-400">
+            Sign in to continue your journey.
+          </p>
 
+          {registered && (
+            <p
+              role="status"
+              className="mt-4 rounded-xl border border-green-500/20 bg-green-500/10 px-4 py-3 text-sm text-green-300"
+            >
+              Thank you for registering successfully. Please sign in with your
+              new account.
+            </p>
+          )}
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
@@ -130,12 +169,11 @@ export default function LoginPage() {
               </div>
             </div>
 
-            {error && (
-              <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-                ⚠️ {error}
-              </div>
-            )}
-
+            <div className="-mt-1 flex justify-end">
+              <Link href="/forgot-password" className="auth-secondary-link">
+                Forgot password?
+              </Link>
+            </div>
             <button
               type="submit"
               disabled={loading}
@@ -146,37 +184,18 @@ export default function LoginPage() {
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
                   Signing in…
                 </span>
-              ) : "Sign In →"}
+              ) : (
+                "Sign In →"
+              )}
             </button>
           </form>
 
-          {/* Demo accounts */}
-          <div className="mt-6 rounded-xl border border-white/10 bg-white/5 p-4">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Quick Demo Access</p>
-            <div className="space-y-2">
-              {[
-                { role: "Tourist", email: "tourist@example.com", pass: "Tourist@123", color: "primary" },
-                { role: "Provider", email: "provider@addistours.com", pass: "Provider@123", color: "secondary" },
-                { role: "Admin", email: "admin@tourethiopia.com", pass: "Admin@123", color: "red" },
-              ].map(({ role, email: e, pass, color }) => (
-                <button
-                  key={role}
-                  type="button"
-                  onClick={() => { setEmail(e); setPassword(pass); }}
-                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs transition hover:bg-white/5"
-                >
-                  <span className={`font-semibold ${color === "primary" ? "text-primary-400" : color === "secondary" ? "text-secondary-400" : "text-red-400"}`}>
-                    {role}
-                  </span>
-                  <span className="text-gray-500">{e}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
           <p className="mt-6 text-center text-sm text-gray-500">
             Don&apos;t have an account?{" "}
-            <Link href="/register" className="font-semibold text-primary-400 hover:underline">
+            <Link
+              href="/register"
+              className="font-semibold text-primary-400 hover:underline"
+            >
               Create one free
             </Link>
           </p>

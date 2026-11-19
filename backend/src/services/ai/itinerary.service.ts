@@ -1,119 +1,118 @@
 /**
- * AI Itinerary service.
- *
- * Generates, modifies, and saves travel itineraries using GPT-4.
+ * Trip itinerary service.
+ * Uses the configured OpenAI-compatible provider when available and an explicitly
+ * labeled local destination-based outline as a fallback when it is not.
  */
-
 import OpenAI from "openai";
 import { prisma } from "../../lib/prisma";
 import { env } from "../../env";
+import { createLocalItinerary } from "./local-itinerary";
+import type {
+  GenerateParams,
+  ItineraryData,
+  ItineraryDay,
+} from "./local-itinerary";
 
-const openai = new OpenAI({ apiKey: env.OPENAI_API_KEY });
+const openai = new OpenAI({
+  apiKey: env.OPENAI_API_KEY,
+  ...(process.env["OPENAI_BASE_URL"]
+    ? { baseURL: process.env["OPENAI_BASE_URL"] }
+    : {}),
+});
+const AI_MODEL = process.env["OPENAI_MODEL"]?.trim() || "gpt-4o-mini";
+const TIMEOUT_MS = 20000;
 
-const TIMEOUT_MS = 4500;
-
-// ─── Types ─────────────────────────────────────────────────────────────────────
-
-export interface ItineraryDay {
-  day: number;
-  activities: string[];
-  accommodation: string;
-  estimatedCost: number;
-  notes: string;
+async function buildLocalItinerary(
+  params: GenerateParams,
+): Promise<ItineraryData> {
+  try {
+    const destination = await prisma.destination.findFirst({
+      where: {
+        name: { contains: params.destination, mode: "insensitive" },
+        isActive: true,
+      },
+      select: {
+        name: true,
+        description: true,
+        category: true,
+        region: true,
+        activities: true,
+      },
+    });
+    return createLocalItinerary(params, destination);
+  } catch (error) {
+    const errorType = error instanceof Error ? error.name : "UnknownError";
+    console.warn(
+      `[planner] Destination lookup unavailable (${errorType}); using trip inputs only.`,
+    );
+    return createLocalItinerary(params);
+  }
 }
 
-export interface ItineraryData {
-  days: ItineraryDay[];
-  totalEstimatedCost: number;
-}
-
-export interface GenerateParams {
-  destination: string;
-  startDate: string;
-  durationDays: number;
-  budget: number;
-  interests: string[];
-}
-
-// ─── generateItinerary ────────────────────────────────────────────────────────
-
-export async function generateItinerary(params: GenerateParams): Promise<ItineraryData> {
+export async function generateItinerary(
+  params: GenerateParams,
+): Promise<ItineraryData> {
   const { destination, startDate, durationDays, budget, interests } = params;
-
-  const systemPrompt = `You are an Ethiopian travel itinerary planner.
-Generate a detailed day-by-day itinerary as JSON.
-Schema: { "days": [{ "day": number, "activities": string[], "accommodation": string, "estimatedCost": number, "notes": string }], "totalEstimatedCost": number }
-The totalEstimatedCost MUST NOT exceed the budget of ${budget}.
-The itinerary MUST have exactly ${durationDays} day entries.
-Each day must have non-empty activities array, a non-empty accommodation string, and a non-negative estimatedCost.
-Respond with valid JSON only.`;
-
-  const userPrompt = `Plan a ${durationDays}-day trip to ${destination}, Ethiopia.
-Starting date: ${startDate}
-Budget: USD ${budget}
-Interests: ${interests.join(", ")}
-
-Return a complete day-by-day itinerary as JSON.`;
-
+  const systemPrompt = `You are an Ethiopian travel itinerary planner. Generate valid JSON with schema: { "days": [{ "day": number, "activities": string[], "accommodation": string, "estimatedCost": number, "notes": string }], "totalEstimatedCost": number }. Return exactly ${durationDays} days. Every day needs activities, accommodation and a non-negative estimatedCost. Costs and budget are in USD because that is the API's internal currency. The total may not exceed ${budget}. Be practical, do not invent real business names, and note that opening hours and availability must be verified.`;
+  const userPrompt = `Plan a ${durationDays}-day trip to ${destination}, Ethiopia. Start date: ${startDate}. Budget: USD ${budget}. Interests: ${interests.join(", ") || "general sightseeing"}. Return complete JSON only.`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   try {
     const response = await openai.chat.completions.create(
       {
-        model: "gpt-4",
+        model: AI_MODEL,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
         ],
         temperature: 0.7,
+        max_tokens: 1800,
+        response_format: { type: "json_object" },
       },
-      { signal: controller.signal }
+      { signal: controller.signal },
     );
-
     clearTimeout(timer);
 
-    const raw = response.choices[0]?.message?.content ?? "{}";
+    const raw = response.choices[0]?.message?.content ?? "";
+    if (!raw.trim()) throw new Error("Empty AI itinerary response.");
     const cleaned = raw.replace(/```(?:json)?\n?/g, "").trim();
     const parsed = JSON.parse(cleaned) as ItineraryData;
-
-    // Validate budget constraint
-    if (parsed.totalEstimatedCost > budget) {
-      parsed.totalEstimatedCost = budget;
-    }
-
-    // Validate day count
     if (!Array.isArray(parsed.days) || parsed.days.length !== durationDays) {
-      throw new Error("Generated itinerary has incorrect number of days.");
+      throw new Error("Generated itinerary has an invalid number of days.");
     }
-
-    return parsed;
-  } catch (err) {
+    if (
+      parsed.days.some(
+        (day) => !Array.isArray(day.activities) || !day.accommodation,
+      )
+    ) {
+      throw new Error("Generated itinerary is incomplete.");
+    }
+    const sum = parsed.days.reduce(
+      (total, day) => total + Math.max(0, day.estimatedCost || 0),
+      0,
+    );
+    parsed.totalEstimatedCost = Math.min(budget, Math.round(sum * 100) / 100);
+    return { ...parsed, generationMode: "AI" };
+  } catch (error) {
     clearTimeout(timer);
-    if (err instanceof SyntaxError) {
-      throw Object.assign(new Error("Failed to parse AI itinerary response."), {
-        code: "AI_TIMEOUT",
-        status: 503,
-      });
-    }
-    throw Object.assign(new Error("AI itinerary generation failed."), {
-      code: "AI_TIMEOUT",
-      status: 503,
-    });
+    const errorType = error instanceof Error ? error.name : "UnknownError";
+    console.warn(
+      `[planner] AI generation unavailable (${errorType}); returning a local draft.`,
+    );
+    // Never let provider/quota/network errors block a valid itinerary request.
+    return buildLocalItinerary(params);
   }
 }
-
-// ─── modifyItinerary ──────────────────────────────────────────────────────────
 
 export async function modifyItinerary(
   itineraryId: string,
   dayIndex: number,
-  instruction: string
+  instruction: string,
 ): Promise<ItineraryData> {
   const itinerary = await prisma.itinerary.findUnique({
     where: { id: itineraryId },
   });
-
   if (!itinerary) {
     throw Object.assign(new Error("Itinerary not found."), {
       code: "NOT_FOUND",
@@ -121,55 +120,119 @@ export async function modifyItinerary(
     });
   }
 
-  const systemPrompt = `You are an Ethiopian travel itinerary modifier.
-Given an existing itinerary and a modification instruction, return the updated itinerary as JSON.
-Schema: { "days": [{ "day": number, "activities": string[], "accommodation": string, "estimatedCost": number, "notes": string }], "totalEstimatedCost": number }
-The modified itinerary MUST have exactly ${itinerary.durationDays} day entries.
-totalEstimatedCost must equal the sum of all daily estimatedCost values.
-Respond with valid JSON only.`;
-
-  const userPrompt = `Existing itinerary: ${JSON.stringify(itinerary.days)}
-Modification: ${instruction} (for day ${dayIndex + 1})
-
-Return the complete updated itinerary as JSON.`;
-
+  const systemPrompt = `You are an Ethiopian travel itinerary editor. Return valid JSON with schema: { "days": [{ "day": number, "activities": string[], "accommodation": string, "estimatedCost": number, "notes": string }], "totalEstimatedCost": number }. Keep exactly ${itinerary.durationDays} days and recalculate totalEstimatedCost as the sum of daily costs.`;
+  const userPrompt = `Existing itinerary: ${JSON.stringify(itinerary.days)}\nModify day ${dayIndex + 1}: ${instruction}\nReturn the full updated itinerary as JSON.`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   try {
     const response = await openai.chat.completions.create(
       {
-        model: "gpt-4",
+        model: AI_MODEL,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
         ],
         temperature: 0.7,
+        max_tokens: 1800,
+        response_format: { type: "json_object" },
       },
-      { signal: controller.signal }
+      { signal: controller.signal },
     );
-
-    clearTimeout(timer);
-
-    const raw = response.choices[0]?.message?.content ?? "{}";
-    const cleaned = raw.replace(/```(?:json)?\n?/g, "").trim();
-    const parsed = JSON.parse(cleaned) as ItineraryData;
-
-    // Recalculate total cost from daily costs
-    const sum = parsed.days.reduce((acc, day) => acc + (day.estimatedCost ?? 0), 0);
-    parsed.totalEstimatedCost = Math.round(sum * 100) / 100;
-
-    return parsed;
+    const raw = response.choices[0]?.message?.content ?? "";
+    if (!raw.trim()) throw new Error("Empty itinerary edit response.");
+    const parsed = JSON.parse(raw) as ItineraryData;
+    if (
+      !Array.isArray(parsed.days) ||
+      parsed.days.length !== itinerary.durationDays
+    ) {
+      throw new Error("Invalid modified itinerary.");
+    }
+    parsed.totalEstimatedCost =
+      Math.round(
+        parsed.days.reduce(
+          (sum, day) => sum + Math.max(0, day.estimatedCost || 0),
+          0,
+        ) * 100,
+      ) / 100;
+    return { ...parsed, generationMode: "AI" };
   } catch {
-    clearTimeout(timer);
-    throw Object.assign(new Error("AI itinerary modification failed."), {
-      code: "AI_TIMEOUT",
-      status: 503,
+    const currentDays = Array.isArray(itinerary.days)
+      ? (itinerary.days as unknown as ItineraryDay[])
+      : [];
+    const currentDay = currentDays[dayIndex];
+    if (!Array.isArray(currentDays) || !currentDay) {
+      throw Object.assign(new Error("That itinerary day was not found."), {
+        code: "INVALID_DAY",
+        status: 400,
+      });
+    }
+
+    const instructionText = instruction.trim();
+    const replacement = instructionText.match(
+      /^(?:replace|swap|change)\s+(.+?)\s+with\s+(.+)$/i,
+    );
+    const removal = instructionText.match(
+      /^(?:remove|delete|skip|drop)(?:\s+(.+))?$/i,
+    );
+    let activities = [...(currentDay.activities ?? [])];
+    if (replacement) {
+      const oldItem = replacement[1]!.toLowerCase();
+      const newItem = replacement[2]!.trim();
+      const matchIndex = activities.findIndex((activity) =>
+        activity.toLowerCase().includes(oldItem),
+      );
+      if (matchIndex >= 0) activities[matchIndex] = newItem;
+      else activities.push(newItem);
+    } else if (removal) {
+      const target = removal[1]?.trim().toLowerCase();
+      activities = target
+        ? activities.filter(
+            (activity) => !activity.toLowerCase().includes(target),
+          )
+        : activities.slice(0, -1);
+      if (!activities.length)
+        activities.push(
+          "Keep this day flexible and confirm activities locally.",
+        );
+    } else if (
+      /^(?:add|include|visit|try|see|go to)\b/i.test(instructionText)
+    ) {
+      activities.push(instructionText.replace(/^(?:add|include)\s+/i, ""));
+    }
+
+    const updatedDays = currentDays.map((day, index) =>
+      index === dayIndex
+        ? {
+            ...day,
+            activities: [...new Set(activities)],
+            notes: `${day.notes ? `${day.notes} ` : ""}Local edit applied: ${instructionText}. Verify the details before travel.`,
+          }
+        : day,
+    );
+    const totalEstimatedCost =
+      Math.round(
+        updatedDays.reduce(
+          (sum, day) => sum + Math.max(0, day.estimatedCost || 0),
+          0,
+        ) * 100,
+      ) / 100;
+    await prisma.itinerary.update({
+      where: { id: itineraryId },
+      data: {
+        days: updatedDays as unknown as import("@prisma/client").Prisma.InputJsonValue,
+        totalEstimatedCost,
+      },
     });
+    return {
+      days: updatedDays,
+      totalEstimatedCost,
+      generationMode: "LOCAL_TEMPLATE",
+    };
+  } finally {
+    clearTimeout(timer);
   }
 }
-
-// ─── saveItinerary ────────────────────────────────────────────────────────────
 
 export async function saveItinerary(
   touristId: string,
@@ -180,9 +243,9 @@ export async function saveItinerary(
     budget: number;
     days: ItineraryDay[];
     totalEstimatedCost: number;
-  }
+  },
 ) {
-  const itinerary = await prisma.itinerary.create({
+  return prisma.itinerary.create({
     data: {
       touristId,
       destination: data.destination,
@@ -193,6 +256,4 @@ export async function saveItinerary(
       days: data.days as unknown as import("@prisma/client").Prisma.InputJsonValue,
     },
   });
-
-  return itinerary;
 }

@@ -1,8 +1,9 @@
 {
-  "extends": "../tsconfig.base.json",
+  "extends": "./tsconfig.json",
   "compilerOptions": {
     "rootDir": ".",
     "outDir": "dist-seed",
+    "types": ["node"],
     "paths": {
       "@smart-tourism/shared": ["../packages/shared/src/index.ts"]
     }

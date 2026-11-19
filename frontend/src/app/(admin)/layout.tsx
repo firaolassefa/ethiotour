@@ -1,60 +1,68 @@
 "use client";
-
-import Link from "next/link";
+import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
-
+import { AppSidebar } from "@/components/ui/AppSidebar";
 const NAV_ITEMS = [
-  { href: "/admin/dashboard", label: "Dashboard", icon: "📊" },
-  { href: "/admin/destinations", label: "Destinations", icon: "🗺️" },
-  { href: "/admin/providers", label: "Providers", icon: "🏢" },
-  { href: "/admin/listings", label: "Listings", icon: "📋" },
-  { href: "/admin/moderation", label: "Moderation", icon: "🛡️" },
+  { href: "/admin/dashboard", label: "Dashboard", icon: "⌂" },
+  { href: "/admin/destinations", label: "Destinations", icon: "◈" },
+  { href: "/admin/providers", label: "Providers", icon: "♙" },
+  { href: "/admin/listings", label: "Listings", icon: "▤" },
+  { href: "/admin/moderation", label: "Moderation", icon: "✓" },
 ];
-
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { user, logout } = useAuth();
+export default function AdminLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { user, isLoading } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
-
-  async function handleLogout() {
-    await logout();
-    router.push("/login");
-  }
-
+  useEffect(() => {
+    if (isLoading) return;
+    if (!user) router.replace("/login");
+    else if (user.role !== "ADMIN")
+      router.replace(
+        user.role === "SERVICE_PROVIDER"
+          ? "/provider/dashboard"
+          : "/tourist/dashboard",
+      );
+  }, [isLoading, user, router]);
+  if (isLoading)
+    return (
+      <div className="session-check" role="status">
+        Checking your session…
+      </div>
+    );
+  if (!user)
+    return (
+      <div className="session-check" role="status">
+        Your session has ended. Returning to sign in…
+      </div>
+    );
+  if (user.role !== "ADMIN")
+    return (
+      <div className="session-check" role="status">
+        Opening your dashboard…
+      </div>
+    );
   return (
-    <div className="flex min-h-screen">
-      <aside className="hidden w-60 flex-shrink-0 flex-col bg-gray-950 text-white md:flex">
-        <div className="p-6">
-          <h2 className="text-lg font-bold text-red-400">Admin Console</h2>
-          <p className="mt-1 truncate text-sm text-gray-400">{user?.name ?? "Administrator"}</p>
-        </div>
-        <nav className="flex-1 px-4">
-          {NAV_ITEMS.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
-                pathname.startsWith(item.href)
-                  ? "bg-red-700 text-white"
-                  : "text-gray-300 hover:bg-gray-800"
-              }`}
-            >
-              <span>{item.icon}</span>
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="p-4">
-          <button
-            onClick={handleLogout}
-            className="w-full rounded-lg px-3 py-2 text-left text-sm text-gray-400 hover:bg-gray-800"
-          >
-            🚪 Sign Out
-          </button>
-        </div>
-      </aside>
-      <main className="flex-1 overflow-auto bg-gray-50">{children}</main>
+    <div className="ethio-app-shell">
+      <AppSidebar items={NAV_ITEMS} title="EthioTour Admin" />
+      <div className="ethio-app-main">
+        <header className="ethio-topbar">
+          <div>
+            <span className="ethio-topbar__eyebrow">
+              ETHIOTOUR · MANAGEMENT
+            </span>
+            <span className="ethio-topbar__route">
+              {NAV_ITEMS.find((item) => pathname.startsWith(item.href))
+                ?.label ?? "Admin"}
+            </span>
+          </div>
+        </header>
+        <main className="ethio-app-content">{children}</main>
+      </div>
     </div>
   );
 }

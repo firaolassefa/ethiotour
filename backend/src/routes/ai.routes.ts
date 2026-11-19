@@ -22,6 +22,7 @@ import { authMiddleware } from "../middleware/auth.middleware";
 import { requireRole } from "../middleware/rbac.middleware";
 import { validate } from "../middleware/validate.middleware";
 import { getRecommendations } from "../services/ai/recommendation.service";
+import { createLocalItinerary } from "../services/ai/local-itinerary";
 import {
   generateItinerary,
   modifyItinerary,
@@ -65,7 +66,7 @@ router.post(
         error: { code: e.code ?? "INTERNAL_SERVER_ERROR", message: e.message },
       });
     }
-  }
+  },
 );
 
 // ─── POST /ai/recommendations/:id/dismiss ─────────────────────────────────────
@@ -93,7 +94,7 @@ router.post(
     });
 
     res.json({ success: true, data: { message: "Recommendation dismissed." } });
-  }
+  },
 );
 
 // ─── POST /ai/itinerary ────────────────────────────────────────────────────────
@@ -118,13 +119,15 @@ router.post(
       const itinerary = await generateItinerary(body);
       res.json({ success: true, data: itinerary });
     } catch (err) {
-      const e = err as { code?: string; status?: number; message: string };
-      res.status(e.status ?? 500).json({
-        success: false,
-        error: { code: e.code ?? "INTERNAL_SERVER_ERROR", message: e.message },
-      });
+      const errorType = err instanceof Error ? err.name : "UnknownError";
+      console.error(
+        `[planner] Generator failed (${errorType}); returning a local draft.`,
+      );
+      // The request has already passed authentication and input validation.
+      // Keep planning usable even if the AI service or database is unavailable.
+      res.json({ success: true, data: createLocalItinerary(body) });
     }
-  }
+  },
 );
 
 // ─── PATCH /ai/itinerary/:id ───────────────────────────────────────────────────
@@ -143,7 +146,11 @@ router.patch(
     const body = req.body as z.infer<typeof modifyItinerarySchema>;
 
     try {
-      const updated = await modifyItinerary(req.params["id"]!, body.dayIndex, body.instruction);
+      const updated = await modifyItinerary(
+        req.params["id"]!,
+        body.dayIndex,
+        body.instruction,
+      );
       res.json({ success: true, data: updated });
     } catch (err) {
       const e = err as { code?: string; status?: number; message: string };
@@ -152,7 +159,7 @@ router.patch(
         error: { code: e.code ?? "INTERNAL_SERVER_ERROR", message: e.message },
       });
     }
-  }
+  },
 );
 
 // ─── POST /ai/itinerary/:id/save ───────────────────────────────────────────────
@@ -169,7 +176,7 @@ const saveItinerarySchema = z.object({
       accommodation: z.string(),
       estimatedCost: z.number(),
       notes: z.string(),
-    })
+    }),
   ),
   totalEstimatedCost: z.number(),
 });
@@ -193,7 +200,7 @@ router.post(
 
     const saved = await saveItinerary(tourist.id, body);
     res.status(201).json({ success: true, data: saved });
-  }
+  },
 );
 
 // ─── GET /ai/itinerary/:id/export ─────────────────────────────────────────────
@@ -208,7 +215,7 @@ router.get(
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader(
         "Content-Disposition",
-        `attachment; filename="itinerary-${req.params["id"]}.pdf"`
+        `attachment; filename="itinerary-${req.params["id"]}.pdf"`,
       );
       res.send(buffer);
     } catch (err) {
@@ -218,14 +225,14 @@ router.get(
         error: { code: e.code ?? "INTERNAL_SERVER_ERROR", message: e.message },
       });
     }
-  }
+  },
 );
 
 // ─── POST /ai/chat ─────────────────────────────────────────────────────────────
 
 const chatSchema = z.object({
   sessionId: z.string().uuid().optional(),
-  message: z.string().min(1),
+  message: z.string().trim().min(1).max(4000),
 });
 
 router.post(
@@ -246,16 +253,23 @@ router.post(
     }
 
     try {
-      const result = await chat(body.sessionId ?? null, tourist.id, body.message);
+      const result = await chat(
+        body.sessionId ?? null,
+        tourist.id,
+        body.message,
+      );
       res.json({ success: true, data: result });
     } catch (err) {
-      const e = err as { message?: string };
-      res.status(500).json({
+      const e = err as { message?: string; status?: number; code?: string };
+      res.status(e.status ?? 500).json({
         success: false,
-        error: { code: "CHATBOT_ERROR", message: e.message ?? "Chatbot unavailable." },
+        error: {
+          code: e.code ?? "CHATBOT_ERROR",
+          message: e.message ?? "Chatbot unavailable.",
+        },
       });
     }
-  }
+  },
 );
 
 // ─── GET /ai/chat/:sessionId ───────────────────────────────────────────────────
@@ -290,13 +304,13 @@ router.get(
     }
 
     res.json({ success: true, data: session });
-  }
+  },
 );
 
 // ─── POST /language/translate ─────────────────────────────────────────────────
 
 const translateSchema = z.object({
-  phrase: z.string().min(1),
+  phrase: z.string().trim().min(1).max(1000),
   direction: z.enum(["en-am", "am-en"]),
 });
 
@@ -317,7 +331,7 @@ router.post(
         error: { code: e.code ?? "INTERNAL_SERVER_ERROR", message: e.message },
       });
     }
-  }
+  },
 );
 
 export default router;

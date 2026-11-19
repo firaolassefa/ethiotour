@@ -45,26 +45,89 @@ type Intent =
 
 function detectIntent(message: string): Intent {
   const m = message.toLowerCase();
-  if (/^(hi|hello|hey|selam|good morning|good evening|howdy|greetings)/.test(m)) return "greeting";
+  if (/^(hi|hello|hey|selam|good morning|good evening|howdy|greetings)/.test(m))
+    return "greeting";
   if (/(thank|thanks|great|perfect|awesome|helpful)/.test(m)) return "thanks";
   if (/(visa|passport|entry|permit|immigration)/.test(m)) return "visa";
-  if (/(currency|money|birr|etb|usd|dollar|exchange|atm|cash|pay)/.test(m)) return "currency";
-  if (/(food|eat|restaurant|cuisine|dish|injera|coffee|buna|tej|tibs|wat|menu)/.test(m)) return "food";
-  if (/(safe|danger|security|crime|risk|warning|threat|police|emergency)/.test(m)) return "safety";
-  if (/(emergency|help|accident|hospital|doctor|ambulance|sick|hurt|lost)/.test(m)) return "emergency";
-  if (/(amharic|language|phrase|speak|word|translate|communication)/.test(m)) return "language";
-  if (/(weather|climate|temperature|rain|season|hot|cold|when to visit|best time)/.test(m)) return "weather";
-  if (/(transport|flight|bus|car|taxi|minibus|drive|road|train|how to get|getting there)/.test(m)) return "transport";
-  if (/(culture|tradition|custom|religion|festival|ceremony|church|mosque|tribe|people|ethnic)/.test(m)) return "culture";
-  if (/(book|booking|reserve|reservation|hotel|lodge|accommodation|stay|room|price|cost)/.test(m)) return "booking";
-  if (/(itinerary|plan|day|schedule|trip plan|route|how many days|week|what to do)/.test(m)) return "itinerary";
-  if (/(list|all destination|recommend|suggest|top|best place|where.*go|what.*visit)/.test(m)) return "destination_list";
-  if (/(lalibela|axum|aksum|simien|danakil|erta ale|dallol|omo|mursi|hamer|gondar|harar|bale|awash)/.test(m)) return "destination_info";
+  if (/(currency|money|birr|etb|usd|dollar|exchange|atm|cash|pay)/.test(m))
+    return "currency";
+  if (
+    /(food|eat|restaurant|cuisine|dish|injera|coffee|buna|tej|tibs|wat|menu)/.test(
+      m,
+    )
+  )
+    return "food";
+  if (
+    /(safe|danger|security|crime|risk|warning|threat|police|emergency)/.test(m)
+  )
+    return "safety";
+  if (
+    /(emergency|help|accident|hospital|doctor|ambulance|sick|hurt|lost)/.test(m)
+  )
+    return "emergency";
+  if (/(amharic|language|phrase|speak|word|translate|communication)/.test(m))
+    return "language";
+  if (
+    /(weather|climate|temperature|rain|season|hot|cold|when to visit|best time)/.test(
+      m,
+    )
+  )
+    return "weather";
+  if (
+    /(transport|flight|bus|car|taxi|minibus|drive|road|train|how to get|getting there)/.test(
+      m,
+    )
+  )
+    return "transport";
+  if (
+    /(culture|tradition|custom|religion|festival|ceremony|church|mosque|tribe|people|ethnic)/.test(
+      m,
+    )
+  )
+    return "culture";
+  if (
+    /(book|booking|reserve|reservation|hotel|lodge|accommodation|stay|room|price|cost)/.test(
+      m,
+    )
+  )
+    return "booking";
+  if (
+    /(itinerary|plan|day|schedule|trip plan|route|how many days|week|what to do)/.test(
+      m,
+    )
+  )
+    return "itinerary";
+  if (
+    /(list|all destination|recommend|suggest|top|best place|where.*go|what.*visit)/.test(
+      m,
+    )
+  )
+    return "destination_list";
+  if (
+    /(lalibela|axum|aksum|simien|danakil|erta ale|dallol|omo|mursi|hamer|gondar|harar|bale|awash)/.test(
+      m,
+    )
+  )
+    return "destination_info";
   return "unknown";
 }
 
 function extractDestinationName(message: string): string | null {
-  const known = ["lalibela", "axum", "aksum", "simien mountains", "simien", "danakil", "erta ale", "omo valley", "omo", "gondar", "harar", "bale mountains", "awash"];
+  const known = [
+    "lalibela",
+    "axum",
+    "aksum",
+    "simien mountains",
+    "simien",
+    "danakil",
+    "erta ale",
+    "omo valley",
+    "omo",
+    "gondar",
+    "harar",
+    "bale mountains",
+    "awash",
+  ];
   const m = message.toLowerCase();
   return known.find((d) => m.includes(d)) ?? null;
 }
@@ -266,7 +329,7 @@ Is there anything else I can help you with? Whether it's more details about a de
 async function buildKBResponse(
   message: string,
   intent: Intent,
-  history: ConversationTurn[]
+  history: ConversationTurn[],
 ): Promise<string> {
   // Destination-specific info from DB
   if (intent === "destination_info" || intent === "destination_list") {
@@ -282,7 +345,9 @@ async function buildKBResponse(
         .map((d) => {
           const avg =
             d.reviews.length > 0
-              ? (d.reviews.reduce((s, r) => s + r.rating, 0) / d.reviews.length).toFixed(1)
+              ? (
+                  d.reviews.reduce((s, r) => s + r.rating, 0) / d.reviews.length
+                ).toFixed(1)
               : "No reviews yet";
           return `**${d.name}** (${d.region}) — ${d.category}\n   ⭐ ${avg} | ${d.activities.slice(0, 3).join(", ")}`;
         })
@@ -293,16 +358,21 @@ async function buildKBResponse(
     // Specific destination
     const destName = extractDestinationName(message);
     const dest = destinations.find(
-      (d) => destName && d.name.toLowerCase().includes(destName)
+      (d) => destName && d.name.toLowerCase().includes(destName),
     );
 
     if (dest) {
       const avg =
         dest.reviews.length > 0
-          ? (dest.reviews.reduce((s, r) => s + r.rating, 0) / dest.reviews.length).toFixed(1)
+          ? (
+              dest.reviews.reduce((s, r) => s + r.rating, 0) /
+              dest.reviews.length
+            ).toFixed(1)
           : null;
       const activities = dest.activities.join(", ");
-      const emergencyList = (dest.emergencyContacts as Array<{ name: string; phone: string }>)
+      const emergencyList = (
+        dest.emergencyContacts as Array<{ name: string; phone: string }>
+      )
         .map((c) => `${c.name}: ${c.phone}`)
         .join("\n   ");
 
@@ -325,7 +395,10 @@ Would you like tips on **when to visit**, **how to get there**, or help **bookin
 
   // Itinerary suggestions
   if (intent === "itinerary") {
-    const destinations = await prisma.destination.findMany({ where: { isActive: true }, take: 5 });
+    const destinations = await prisma.destination.findMany({
+      where: { isActive: true },
+      take: 5,
+    });
     const names = destinations.map((d) => d.name).join(", ");
     return `📅 **Ethiopia Trip Planning:**
 
@@ -358,8 +431,12 @@ Available destinations: ${names}`;
   if (kbKey && KB[kbKey]) return KB[kbKey]!;
 
   // Context-aware fallback — look at last user message for clues
-  const lastAssistantMsg = [...history].reverse().find((h) => h.role === "ASSISTANT")?.content ?? "";
-  if (lastAssistantMsg.includes("Lalibela") && /more|detail|tell me/i.test(message)) {
+  const lastAssistantMsg =
+    [...history].reverse().find((h) => h.role === "ASSISTANT")?.content ?? "";
+  if (
+    lastAssistantMsg.includes("Lalibela") &&
+    /more|detail|tell me/i.test(message)
+  ) {
     return KB["culture"] ?? defaultResponse();
   }
 
@@ -369,17 +446,24 @@ Available destinations: ${names}`;
 function detectFallbackTopic(message: string): string | null {
   const m = message.toLowerCase();
   if (/(visa|passport|entry)/.test(m)) return "visa";
-  if (/(money|currency|birr|cost|price|cheap|expensive|budget)/.test(m)) return "currency";
+  if (/(money|currency|birr|cost|price|cheap|expensive|budget)/.test(m))
+    return "currency";
   if (/(food|eat|drink|cuisine|hungry|meal)/.test(m)) return "food";
   if (/(safe|danger|crime|warning)/.test(m)) return "safety";
-  if (/(weather|season|rain|temperature|hot|cold|when)/.test(m)) return "weather";
+  if (/(weather|season|rain|temperature|hot|cold|when)/.test(m))
+    return "weather";
   if (/(amharic|phrase|word|say|speak)/.test(m)) return "language";
-  if (/(bus|flight|taxi|transport|travel by|drive|road)/.test(m)) return "transport";
-  if (/(culture|tradition|festival|religion|orthodox|church|timkat)/.test(m)) return "culture";
+  if (/(bus|flight|taxi|transport|travel by|drive|road)/.test(m))
+    return "transport";
+  if (/(culture|tradition|festival|religion|orthodox|church|timkat)/.test(m))
+    return "culture";
   if (/(hotel|lodge|accommodation|stay|book|reserve)/.test(m)) return "booking";
-  if (/(emergency|help|hospital|doctor|police|sick|lost)/.test(m)) return "emergency";
-  if (/(lalibela|axum|simien|danakil|omo|gondar|harar)/.test(m)) return "destination_info";
-  if (/(destination|place|where|visit|see|explore|go)/.test(m)) return "destination_list";
+  if (/(emergency|help|hospital|doctor|police|sick|lost)/.test(m))
+    return "emergency";
+  if (/(lalibela|axum|simien|danakil|omo|gondar|harar)/.test(m))
+    return "destination_info";
+  if (/(destination|place|where|visit|see|explore|go)/.test(m))
+    return "destination_list";
   return null;
 }
 
@@ -406,9 +490,8 @@ What would you like to know?`;
 export async function chat(
   sessionId: string | null,
   touristId: string,
-  message: string
+  message: string,
 ): Promise<{ sessionId: string; reply: string }> {
-
   // Load or create session
   let session = sessionId
     ? await prisma.chatSession.findUnique({
@@ -417,6 +500,9 @@ export async function chat(
       })
     : null;
 
+  if (session && session.touristId !== touristId) {
+    throw new Error("Chat session not found.");
+  }
   if (!session) {
     session = await prisma.chatSession.create({
       data: { touristId },
@@ -425,8 +511,11 @@ export async function chat(
   }
 
   const history: ConversationTurn[] = (
-    (session as typeof session & { messages?: Array<{ role: string; content: string }> })
-      .messages ?? []
+    (
+      session as typeof session & {
+        messages?: Array<{ role: string; content: string }>;
+      }
+    ).messages ?? []
   ).map((m) => ({ role: m.role as "USER" | "ASSISTANT", content: m.content }));
 
   let reply: string;
@@ -438,11 +527,20 @@ export async function chat(
   if (hasRealKey) {
     const destinations = await prisma.destination.findMany({
       where: { isActive: true },
-      select: { name: true, region: true, category: true, description: true, activities: true },
+      select: {
+        name: true,
+        region: true,
+        category: true,
+        description: true,
+        activities: true,
+      },
     });
 
     const destContext = destinations
-      .map((d) => `- ${d.name} (${d.region}, ${d.category}): ${d.description.slice(0, 120)}... Activities: ${d.activities.slice(0, 3).join(", ")}`)
+      .map(
+        (d) =>
+          `- ${d.name} (${d.region}, ${d.category}): ${d.description.slice(0, 120)}... Activities: ${d.activities.slice(0, 3).join(", ")}`,
+      )
       .join("\n");
 
     const systemMsg = {
@@ -464,15 +562,21 @@ Current destination catalog:\n${destContext}`,
     try {
       const response = await openai.chat.completions.create(
         {
-          model: "gpt-3.5-turbo",
-          messages: [systemMsg, ...historyMsgs, { role: "user", content: message }],
+          model: "gpt-4o-mini",
+          messages: [
+            systemMsg,
+            ...historyMsgs,
+            { role: "user", content: message },
+          ],
           temperature: 0.7,
           max_tokens: 600,
         },
-        { signal: controller.signal }
+        { signal: controller.signal },
       );
       clearTimeout(timer);
-      reply = response.choices[0]?.message?.content ?? "Sorry, I couldn't generate a response. Please try again.";
+      reply =
+        response.choices[0]?.message?.content ??
+        "Sorry, I couldn't generate a response. Please try again.";
     } catch {
       clearTimeout(timer);
       // Fall back to KB engine

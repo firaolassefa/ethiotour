@@ -6,6 +6,8 @@ import api from "@/lib/api";
 interface Message {
   role: "USER" | "ASSISTANT";
   content: string;
+  failed?: boolean;
+  retryText?: string;
 }
 
 const QUICK_PROMPTS = [
@@ -25,27 +27,53 @@ function renderContent(text: string) {
   let inTable = false;
 
   const flushTable = (key: string) => {
-    if (tableBuffer.length < 2) { tableBuffer = []; inTable = false; return; }
-    const rows = tableBuffer.map((r) => r.split("|").map((c) => c.trim()).filter(Boolean));
+    if (tableBuffer.length < 2) {
+      tableBuffer = [];
+      inTable = false;
+      return;
+    }
+    const rows = tableBuffer.map((r) =>
+      r
+        .split("|")
+        .map((c) => c.trim())
+        .filter(Boolean),
+    );
     const header = rows[0] ?? [];
     const body = rows.slice(2); // skip separator row
     elements.push(
-      <div key={key} className="my-2 overflow-x-auto rounded-lg border border-gray-200 text-xs">
+      <div
+        key={key}
+        className="my-2 overflow-x-auto rounded-lg border border-[var(--line)] text-xs"
+      >
         <table className="w-full">
-          <thead className="bg-gray-50">
-            <tr>{header.map((h, i) => <th key={i} className="px-3 py-2 text-left font-semibold text-gray-700">{h}</th>)}</tr>
+          <thead className="bg-[var(--surface-soft)]">
+            <tr>
+              {header.map((h, i) => (
+                <th
+                  key={i}
+                  className="px-3 py-2 text-left font-semibold text-[var(--text)]"
+                >
+                  {h}
+                </th>
+              ))}
+            </tr>
           </thead>
           <tbody>
             {body.map((row, i) => (
-              <tr key={i} className="border-t border-gray-100">
-                {row.map((cell, j) => <td key={j} className="px-3 py-2 text-gray-600">{cell}</td>)}
+              <tr key={i} className="border-t border-[var(--line)]">
+                {row.map((cell, j) => (
+                  <td key={j} className="px-3 py-2 text-[var(--muted)]">
+                    {cell}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </div>,
     );
-    tableBuffer = []; inTable = false;
+    tableBuffer = [];
+    inTable = false;
   };
 
   lines.forEach((line, i) => {
@@ -59,24 +87,48 @@ function renderContent(text: string) {
 
     // Bold: **text**
     const parseBold = (raw: string) =>
-      raw.split(/(\*\*[^*]+\*\*)/).map((part, j) =>
-        part.startsWith("**") && part.endsWith("**")
-          ? <strong key={j}>{part.slice(2, -2)}</strong>
-          : <span key={j}>{part}</span>
-      );
+      raw
+        .split(/(\*\*[^*]+\*\*)/)
+        .map((part, j) =>
+          part.startsWith("**") && part.endsWith("**") ? (
+            <strong key={j}>{part.slice(2, -2)}</strong>
+          ) : (
+            <span key={j}>{part}</span>
+          ),
+        );
 
-    if (line.startsWith("# "))  { elements.push(<h2 key={i} className="mt-3 mb-1 text-base font-bold">{parseBold(line.slice(2))}</h2>); return; }
-    if (line.startsWith("## ")) { elements.push(<h3 key={i} className="mt-2 mb-1 text-sm font-bold">{parseBold(line.slice(3))}</h3>); return; }
-    if (line.startsWith("• ") || line.startsWith("- ")) {
+    if (line.startsWith("# ")) {
       elements.push(
-        <div key={i} className="flex gap-2 mt-0.5 ml-1">
-          <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-current opacity-50" />
-          <span>{parseBold(line.slice(2))}</span>
-        </div>
+        <h2 key={i} className="mt-3 mb-1 text-base font-bold">
+          {parseBold(line.slice(2))}
+        </h2>,
       );
       return;
     }
-    if (line === "") { elements.push(<div key={i} className="h-1.5" />); return; }
+    if (line.startsWith("## ")) {
+      elements.push(
+        <h3 key={i} className="mt-2 mb-1 text-sm font-bold">
+          {parseBold(line.slice(3))}
+        </h3>,
+      );
+      return;
+    }
+    if (line.startsWith("• ") || line.startsWith("- ")) {
+      elements.push(
+        <div key={i} className="mt-0.5 ml-1 flex gap-2">
+          <span
+            aria-hidden="true"
+            className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-current opacity-50"
+          />
+          <span>{parseBold(line.slice(2))}</span>
+        </div>,
+      );
+      return;
+    }
+    if (line === "") {
+      elements.push(<div key={i} className="h-1.5" />);
+      return;
+    }
     elements.push(<div key={i}>{parseBold(line)}</div>);
   });
 
@@ -126,7 +178,9 @@ export default function ChatbotPage() {
         {
           role: "ASSISTANT",
           content:
-            "Sorry, I'm having trouble connecting right now. Please try again in a moment.",
+            "I couldn't reach the live AI assistant, so I don't want to guess or repeat a canned answer. Please try again shortly, or contact the site administrator if this keeps happening.",
+          failed: true,
+          retryText: userMsg,
         },
       ]);
     } finally {
@@ -148,112 +202,242 @@ export default function ChatbotPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] flex-col bg-gray-50">
-
-      {/* Header */}
-      <div className="flex items-center gap-3 border-b bg-white px-6 py-4 shadow-sm">
-        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 text-xl">
-          🤖
-        </div>
-        <div>
-          <h1 className="font-bold text-gray-900">AI Tourism Assistant</h1>
-          <p className="text-xs text-green-500 font-medium">● Online</p>
-        </div>
-      </div>
-
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-6 md:px-8">
-        <div className="mx-auto max-w-3xl space-y-6">
-          {messages.map((msg, i) => (
+    <main className="chat-page flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--page)] text-[var(--text)]">
+      <header className="z-10 shrink-0 border-b border-[var(--line)] bg-[var(--surface)]/95 shadow-sm backdrop-blur">
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6 sm:py-4">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             <div
-              key={i}
-              className={`flex gap-3 ${msg.role === "USER" ? "justify-end" : "justify-start"}`}
+              aria-hidden="true"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[var(--accent-soft)] text-2xl text-[var(--accent-strong)]"
             >
-              {msg.role === "ASSISTANT" && (
-                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 text-sm">
+              🦁
+            </div>
+            <div className="min-w-0">
+              <p className="tt-kicker mb-1">Your Ethiopia travel companion</p>
+              <h1 className="truncate font-[var(--font-display)] text-xl font-semibold tracking-tight sm:text-2xl">
+                AI Tourism Assistant
+              </h1>
+              <p className="mt-0.5 text-xs text-[var(--muted)]">
+                Destinations, culture, food &amp; travel planning
+              </p>
+            </div>
+          </div>
+          <span className="tt-badge hidden shrink-0 sm:inline-flex">
+            Ethiopia guide
+          </span>
+        </div>
+      </header>
+
+      <section
+        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        aria-label="Chat with the Ethiopia travel assistant"
+      >
+        <div
+          className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-7"
+          role="log"
+          aria-label="Conversation"
+          aria-live="polite"
+          aria-relevant="additions text"
+          aria-busy={loading}
+        >
+          <div className="chat-page__messages mx-auto flex w-full max-w-3xl flex-col gap-5">
+            {messages.map((msg, i) => {
+              const isAssistant = msg.role === "ASSISTANT";
+              const isWelcome = i === 0 && isAssistant && messages.length === 1;
+
+              return (
+                <article
+                  key={i}
+                  aria-label={
+                    isAssistant ? "Assistant message" : "Your message"
+                  }
+                  className={`flex items-end gap-2.5 sm:gap-3 ${isAssistant ? "justify-start" : "justify-end"}`}
+                >
+                  {isAssistant && (
+                    <div
+                      aria-hidden="true"
+                      className="mb-1 grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-base shadow-sm"
+                    >
+                      🦁
+                    </div>
+                  )}
+                  <div
+                    className={
+                      isWelcome
+                        ? "tt-card w-full rounded-3xl border-[var(--line)] bg-[var(--surface)] px-5 py-5 shadow-sm sm:px-7 sm:py-6"
+                        : `max-w-[88%] rounded-3xl px-4 py-3.5 text-sm leading-7 shadow-sm sm:max-w-[78%] sm:px-5 ${isAssistant ? "rounded-bl-md border border-[var(--line)] bg-[var(--surface)] text-[var(--text)]" : "rounded-br-md bg-[var(--accent)] text-white"}`
+                    }
+                  >
+                    {isWelcome ? (
+                      <>
+                        <div className="mb-4 flex flex-wrap items-center gap-2">
+                          <span className="tt-badge">Welcome</span>
+                          <span className="text-xs text-[var(--muted)]">
+                            A little inspiration for your journey
+                          </span>
+                        </div>
+                        <div className="text-sm leading-7 text-[var(--text)] sm:text-base">
+                          {renderContent(msg.content)}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="break-words">
+                        {renderContent(msg.content)}
+                      </div>
+                    )}
+                    {msg.failed && msg.retryText && (
+                      <button
+                        type="button"
+                        className="tt-button tt-button--outline mt-3 min-h-8 px-3"
+                        onClick={() => {
+                          const retryText = msg.retryText!;
+                          setMessages((current) =>
+                            current.filter(
+                              (_, index) =>
+                                index !== i &&
+                                !(
+                                  index === i - 1 &&
+                                  current[index]?.role === "USER"
+                                ),
+                            ),
+                          );
+                          void send(retryText);
+                        }}
+                      >
+                        Try again
+                      </button>
+                    )}
+                  </div>
+                  {!isAssistant && (
+                    <div
+                      aria-hidden="true"
+                      className="mb-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--terracotta)] text-[10px] font-bold text-white"
+                    >
+                      YOU
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+
+            {loading && (
+              <div
+                className="flex items-end gap-3"
+                role="status"
+                aria-label="Assistant is preparing a response"
+              >
+                <div
+                  aria-hidden="true"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-base shadow-sm"
+                >
                   🦁
                 </div>
-              )}
-              <div
-                className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm ${
-                  msg.role === "USER"
-                    ? "rounded-br-sm bg-primary-500 text-white"
-                    : "rounded-bl-sm bg-white text-gray-800 border border-gray-100"
-                }`}
-              >
-                {renderContent(msg.content)}
-              </div>
-              {msg.role === "USER" && (
-                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary-500 text-sm text-white font-bold">
-                  You
-                </div>
-              )}
-            </div>
-          ))}
-
-          {/* Typing indicator */}
-          {loading && (
-            <div className="flex gap-3 justify-start">
-              <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 text-sm">
-                🦁
-              </div>
-              <div className="rounded-2xl rounded-bl-sm bg-white px-4 py-3 shadow-sm border border-gray-100">
-                <div className="flex gap-1.5 items-center h-4">
-                  <span className="h-2 w-2 animate-bounce rounded-full bg-gray-400 [animation-delay:0ms]" />
-                  <span className="h-2 w-2 animate-bounce rounded-full bg-gray-400 [animation-delay:150ms]" />
-                  <span className="h-2 w-2 animate-bounce rounded-full bg-gray-400 [animation-delay:300ms]" />
+                <div className="flex h-12 items-center gap-1.5 rounded-3xl rounded-bl-md border border-[var(--line)] bg-[var(--surface)] px-5 shadow-sm">
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-[var(--muted)] [animation-delay:0ms]" />
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-[var(--muted)] [animation-delay:150ms]" />
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-[var(--muted)] [animation-delay:300ms]" />
+                  <span className="sr-only">Thinking</span>
                 </div>
               </div>
-            </div>
-          )}
-          <div ref={bottomRef} />
-        </div>
-      </div>
-
-      {/* Quick prompts — show only when just the welcome message */}
-      {messages.length === 1 && (
-        <div className="border-t bg-white px-4 py-3 md:px-8">
-          <p className="mb-2 text-xs font-medium text-gray-400 text-center">Quick questions</p>
-          <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2">
-            {QUICK_PROMPTS.map((p) => (
-              <button
-                key={p}
-                onClick={() => void send(p)}
-                className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs text-gray-600 transition hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700"
-              >
-                {p}
-              </button>
-            ))}
+            )}
+            <div ref={bottomRef} />
           </div>
         </div>
-      )}
 
-      {/* Input */}
-      <div className="border-t bg-white px-4 py-4 md:px-8">
-        <form onSubmit={handleSubmit} className="mx-auto flex max-w-3xl gap-3">
-          <textarea
-            ref={inputRef}
-            rows={1}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Ask about Ethiopia travel… (Enter to send, Shift+Enter for newline)"
-            disabled={loading}
-            className="flex-1 resize-none rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100 disabled:opacity-60"
-          />
-          <button
-            type="submit"
-            disabled={loading || !input.trim()}
-            className="flex-shrink-0 rounded-xl bg-primary-500 px-5 py-3 font-semibold text-white transition hover:bg-primary-600 disabled:opacity-50"
-            aria-label="Send message"
+        {messages.length === 1 && (
+          <section
+            className="shrink-0 border-t border-[var(--line)] bg-[var(--page)]/80 px-4 py-3 sm:px-6 sm:py-4"
+            aria-labelledby="quick-prompts-title"
           >
-            ➤
-          </button>
-        </form>
-        <p className="mt-1.5 text-center text-xs text-gray-400">
-          AI answers are for guidance only. Always verify critical travel info.
-        </p>
-      </div>
-    </div>
+            <div className="mx-auto w-full max-w-3xl">
+              <div className="mb-2.5 flex items-center gap-2">
+                <span aria-hidden="true" className="text-[var(--terracotta)]">
+                  ✦
+                </span>
+                <h2
+                  id="quick-prompts-title"
+                  className="text-xs font-bold text-[var(--text)]"
+                >
+                  Not sure where to start?
+                </h2>
+                <span className="text-xs text-[var(--muted)]">Try asking</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {QUICK_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => void send(prompt)}
+                    className="tt-chip min-h-9 text-left"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+      </section>
+
+      <footer className="z-10 shrink-0 border-t border-[var(--line)] bg-[var(--surface)] px-4 py-3 shadow-[0_-8px_24px_rgba(22,44,31,0.05)] sm:px-6 sm:py-4">
+        <div className="mx-auto w-full max-w-3xl">
+          <form
+            onSubmit={handleSubmit}
+            className="flex items-end gap-2.5 sm:gap-3"
+          >
+            <label className="sr-only" htmlFor="travel-message">
+              Your travel question
+            </label>
+            <textarea
+              id="travel-message"
+              ref={inputRef}
+              rows={1}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Ask anything about traveling in Ethiopia…"
+              disabled={loading}
+              aria-describedby="chat-input-help"
+              className="tt-field min-h-[52px] flex-1 resize-none py-3 text-sm leading-6 disabled:opacity-60"
+            />
+            <button
+              type="submit"
+              disabled={loading || !input.trim()}
+              className="tt-button tt-button--primary min-h-[52px] w-[52px] shrink-0 rounded-xl p-0 disabled:opacity-50"
+              aria-label="Send message"
+              title="Send message"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                className="h-5 w-5"
+              >
+                <path
+                  d="M4 12 20 4l-5 16-3-7-8-1Z"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="m12 13 4-4"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+          </form>
+          <p
+            id="chat-input-help"
+            className="mt-2 text-center text-[11px] text-[var(--muted)]"
+          >
+            Press Enter to send · Shift + Enter for a new line. Verify critical
+            travel information before you go.
+          </p>
+        </div>
+      </footer>
+    </main>
   );
 }

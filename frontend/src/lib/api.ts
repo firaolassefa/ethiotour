@@ -2,7 +2,7 @@
  * Axios client with base URL, auth token injection, and auto-refresh on 401.
  */
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
-import { getAccessToken, setTokens, clearTokens } from "./auth";
+import { getAccessToken, setTokens, clearTokens, refreshSession } from "./auth";
 
 const API_BASE_URL =
   process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:4000";
@@ -58,14 +58,9 @@ api.interceptors.response.use(
     isRefreshing = true;
 
     try {
-      const { data } = await axios.post(
-        `${API_BASE_URL}/api/v1/auth/refresh`,
-        {},
-        { withCredentials: true }
-      );
-      const newToken: string = data.data.accessToken;
-      // role is now included in the refresh response; fall back to TOURIST if missing
-      const role: string = data.data.user?.role ?? "TOURIST";
+      const data = await refreshSession();
+      const newToken: string = data.accessToken;
+      const role: string = data.user?.role ?? "TOURIST";
       setTokens(newToken, role);
       processQueue(null, newToken);
       original.headers["Authorization"] = `Bearer ${newToken}`;
@@ -78,7 +73,7 @@ api.interceptors.response.use(
     } finally {
       isRefreshing = false;
     }
-  }
+  },
 );
 
 export default api;

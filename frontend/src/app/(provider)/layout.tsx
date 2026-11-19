@@ -1,71 +1,73 @@
 "use client";
-
-import Link from "next/link";
+import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
-import { useEffect } from "react";
 import { connectSocket, onNotification, disconnectSocket } from "@/lib/socket";
 import type { Notification } from "@/types";
-
+import { AppSidebar } from "@/components/ui/AppSidebar";
 const NAV_ITEMS = [
-  { href: "/provider/dashboard", label: "Dashboard", icon: "📊" },
-  { href: "/provider/listings", label: "My Listings", icon: "📋" },
-  { href: "/provider/guides", label: "Tour Guides", icon: "🧭" },
-  { href: "/provider/bookings", label: "Bookings", icon: "📅" },
+  { href: "/provider/dashboard", label: "Dashboard", icon: "⌂" },
+  { href: "/provider/listings", label: "My Listings", icon: "▤" },
+  { href: "/provider/guides", label: "Tour Guides", icon: "♧" },
+  { href: "/provider/bookings", label: "Bookings", icon: "▦" },
 ];
-
-export default function ProviderLayout({ children }: { children: React.ReactNode }) {
-  const { user, accessToken, logout } = useAuth();
+export default function ProviderLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { user, accessToken, isLoading } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
-
+  useEffect(() => {
+    if (isLoading) return;
+    if (!user) router.replace("/login");
+    else if (user.role !== "SERVICE_PROVIDER")
+      router.replace(
+        user.role === "ADMIN" ? "/admin/dashboard" : "/tourist/dashboard",
+      );
+  }, [isLoading, user, router]);
   useEffect(() => {
     if (!accessToken) return;
     connectSocket(accessToken);
-    onNotification((_n: Notification) => {
-      // Provider notifications handled via dashboard polling
-    });
+    onNotification((_item: Notification) => undefined);
     return () => disconnectSocket();
   }, [accessToken]);
-
-  async function handleLogout() {
-    await logout();
-    router.push("/login");
-  }
-
+  if (isLoading)
+    return (
+      <div className="session-check" role="status">
+        Checking your session…
+      </div>
+    );
+  if (!user)
+    return (
+      <div className="session-check" role="status">
+        Your session has ended. Returning to sign in…
+      </div>
+    );
+  if (user.role !== "SERVICE_PROVIDER")
+    return (
+      <div className="session-check" role="status">
+        Opening your dashboard…
+      </div>
+    );
   return (
-    <div className="flex min-h-screen">
-      <aside className="hidden w-60 flex-shrink-0 flex-col bg-gray-900 text-white md:flex">
-        <div className="p-6">
-          <h2 className="text-lg font-bold text-secondary-400">Provider Portal</h2>
-          <p className="mt-1 truncate text-sm text-gray-400">{user?.name}</p>
-        </div>
-        <nav className="flex-1 px-4">
-          {NAV_ITEMS.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
-                pathname.startsWith(item.href)
-                  ? "bg-secondary-600 text-white"
-                  : "text-gray-300 hover:bg-gray-800"
-              }`}
-            >
-              <span>{item.icon}</span>
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="p-4">
-          <button
-            onClick={handleLogout}
-            className="w-full rounded-lg px-3 py-2 text-left text-sm text-gray-400 hover:bg-gray-800"
-          >
-            🚪 Sign Out
-          </button>
-        </div>
-      </aside>
-      <main className="flex-1 overflow-auto bg-gray-50">{children}</main>
+    <div className="ethio-app-shell">
+      <AppSidebar items={NAV_ITEMS} title="EthioTour Partner" />
+      <div className="ethio-app-main">
+        <header className="ethio-topbar">
+          <div>
+            <span className="ethio-topbar__eyebrow">
+              ETHIOTOUR · PARTNER SPACE
+            </span>
+            <span className="ethio-topbar__route">
+              {NAV_ITEMS.find((item) => pathname.startsWith(item.href))
+                ?.label ?? "Partner portal"}
+            </span>
+          </div>
+        </header>
+        <main className="ethio-app-content">{children}</main>
+      </div>
     </div>
   );
 }

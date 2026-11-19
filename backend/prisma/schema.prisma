@@ -3,9 +3,11 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
+
 
 // ─── Users & Auth ──────────────────────────────────────────────
 
@@ -18,9 +20,10 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  tourist         Tourist?
-  serviceProvider ServiceProvider?
-  refreshTokens   RefreshToken[]
+  tourist             Tourist?
+  serviceProvider     ServiceProvider?
+  refreshTokens       RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
 }
 
 enum Role {
@@ -36,6 +39,19 @@ model RefreshToken {
   expiresAt DateTime
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 // ─── Tourist ───────────────────────────────────────────────────
@@ -54,7 +70,7 @@ model Tourist {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
-  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   bookings           Booking[]
   reviews            Review[]
   itineraries        Itinerary[]
@@ -106,7 +122,7 @@ model Destination {
   longitude         Float
   images            String[]
   activities        String[]
-  emergencyContacts Json     // [{ name: string, phone: string }]
+  emergencyContacts Json // [{ name: string, phone: string }]
   isActive          Boolean  @default(true)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
@@ -139,10 +155,10 @@ model ServiceListing {
   price           Float
   destinationId   String?
   status          ListingStatus   @default(PENDING)
-  availableDates  Json            // [{ date: string, capacity: number, booked: number }]
+  availableDates  Json // [{ date: string, capacity: number, booked: number }]
   amenities       String[]
   images          String[]
-  guideInfo       Json?           // { name, experience, languages, contact } for tours
+  guideInfo       Json? // { name, experience, languages, contact } for tours
   rejectionReason String?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
@@ -194,16 +210,16 @@ enum BookingStatus {
 // ─── Reviews ───────────────────────────────────────────────────
 
 model Review {
-  id            String    @id @default(uuid())
+  id            String     @id @default(uuid())
   touristId     String
-  bookingId     String    @unique
+  bookingId     String     @unique
   listingId     String?
   destinationId String?
-  rating        Int       // 1-5
+  rating        Int // 1-5
   text          String
   sentiment     Sentiment?
-  isVisible     Boolean   @default(true)
-  createdAt     DateTime  @default(now())
+  isVisible     Boolean    @default(true)
+  createdAt     DateTime   @default(now())
 
   tourist     Tourist         @relation(fields: [touristId], references: [id], onDelete: Cascade)
   booking     Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
@@ -227,7 +243,7 @@ model Itinerary {
   durationDays       Int
   budget             Float
   totalEstimatedCost Float
-  days               Json     // ItineraryDay[]
+  days               Json // ItineraryDay[]
   createdAt          DateTime @default(now())
 
   tourist Tourist @relation(fields: [touristId], references: [id], onDelete: Cascade)
@@ -300,17 +316,17 @@ enum NotificationType {
 // ─── Payments (Chapa) ─────────────────────────────────────────
 
 model Payment {
-  id               String        @id @default(uuid())
-  bookingId        String        @unique
-  txRef            String        @unique
-  amount           Float
-  currency         String        @default("ETB")
-  status           PaymentStatus @default(PENDING)
-  provider         String        @default("CHAPA")
-  chapaReference   String?
-  paidAt           DateTime?
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  id             String        @id @default(uuid())
+  bookingId      String        @unique
+  txRef          String        @unique
+  amount         Float
+  currency       String        @default("ETB")
+  status         PaymentStatus @default(PENDING)
+  provider       String        @default("CHAPA")
+  chapaReference String?
+  paidAt         DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 }

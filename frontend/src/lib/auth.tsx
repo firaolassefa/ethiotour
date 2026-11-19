@@ -52,7 +52,6 @@ export function setTokens(accessToken: string, role: Role | string): void {
   _accessToken = accessToken;
   if (typeof document !== "undefined") {
     document.cookie = `userRole=${role}; path=/; SameSite=Lax`;
-    document.cookie = `accessToken=${accessToken}; path=/; SameSite=Lax`;
   }
 }
 
@@ -60,8 +59,50 @@ export function clearTokens(): void {
   _accessToken = null;
   if (typeof document !== "undefined") {
     document.cookie = "userRole=; path=/; max-age=0";
-    document.cookie = "accessToken=; path=/; max-age=0";
   }
+}
+
+let refreshPromise: Promise<{
+  accessToken: string;
+  user: {
+    id: string;
+    role: string;
+    email: string;
+    tourist?: { name: string };
+    serviceProvider?: { businessName: string };
+  };
+}> | null = null;
+export function refreshSession() {
+  if (!refreshPromise) {
+    refreshPromise = import("axios")
+      .then(({ default: axios }) => {
+        const apiBase =
+          process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:4000";
+        return axios
+          .post(
+            `${apiBase}/api/v1/auth/refresh`,
+            {},
+            { withCredentials: true, timeout: 8000 },
+          )
+          .then(
+            (res) =>
+              res.data.data as {
+                accessToken: string;
+                user: {
+                  id: string;
+                  role: string;
+                  email: string;
+                  tourist?: { name: string };
+                  serviceProvider?: { businessName: string };
+                };
+              },
+          );
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -82,19 +123,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const restore = async () => {
       try {
-        const { default: axios } = await import("axios");
-        const API_BASE =
-          process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:4000";
-        const res = await axios.post(
-          `${API_BASE}/api/v1/auth/refresh`,
-          {},
-          { withCredentials: true }
-        );
+        const { accessToken: token, user: u } = await refreshSession();
         if (cancelled) return;
-        const { accessToken: token, user: u } = res.data.data as {
-          accessToken: string;
-          user: { id: string; role: string; email: string; tourist?: { name: string }; serviceProvider?: { businessName: string } };
-        };
         setTokens(token, u.role);
         setAccessToken(token);
         setUser({
@@ -104,7 +134,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           name: u.tourist?.name ?? u.serviceProvider?.businessName ?? u.email,
         });
       } catch {
-        // No valid refresh token — user is not logged in
+        // No valid refresh token or the API is unavailable. Never leave a stale
+        // in-memory token behind; the page guard will redirect to public login.
+        clearTokens();
+        setAccessToken(null);
+        setUser(null);
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -124,11 +158,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await axios.post(
         `${API_BASE}/api/v1/auth/login`,
         { email, password },
-        { withCredentials: true }
+        { withCredentials: true },
       );
       const { accessToken: token, user: u } = res.data.data as {
         accessToken: string;
-        user: { id: string; role: string; email: string; tourist?: { name: string }; serviceProvider?: { businessName: string } };
+        user: {
+          id: string;
+          role: string;
+          email: string;
+          tourist?: { name: string };
+          serviceProvider?: { businessName: string };
+        };
       };
       setTokens(token, u.role);
       setAccessToken(token);
@@ -139,7 +179,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         name: u.tourist?.name ?? u.serviceProvider?.businessName ?? u.email,
       });
     },
-    [setAccessToken]
+    [setAccessToken],
   );
 
   const logout = useCallback(async () => {
@@ -150,7 +190,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await axios.post(
         `${API_BASE}/api/v1/auth/logout`,
         {},
-        { withCredentials: true }
+        { withCredentials: true },
       );
     } catch {
       // ignore
@@ -163,7 +203,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, isLoading, accessToken, login, logout, setUser, setAccessToken }}
+      value={{
+        user,
+        isLoading,
+        accessToken,
+        login,
+        logout,
+        setUser,
+        setAccessToken,
+      }}
     >
       {children}
     </AuthContext.Provider>

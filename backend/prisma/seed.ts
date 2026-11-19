@@ -42,7 +42,11 @@ async function main(): Promise<void> {
   await prisma.user.upsert({
     where: { email: "admin@tourethiopia.com" },
     update: {},
-    create: { email: "admin@tourethiopia.com", passwordHash: adminHash, role: "ADMIN" },
+    create: {
+      email: "admin@tourethiopia.com",
+      passwordHash: adminHash,
+      role: "ADMIN",
+    },
   });
   console.log("✅ Admin:   admin@tourethiopia.com  /  Admin@123");
 
@@ -62,7 +66,11 @@ async function main(): Promise<void> {
           preferredActivities: ["history", "culture", "photography", "hiking"],
           budgetMin: 500,
           budgetMax: 3000,
-          preferredDestinations: ["Addis Ababa", "Lalibela", "Simien Mountains"],
+          preferredDestinations: [
+            "Addis Ababa",
+            "Lalibela",
+            "Simien Mountains",
+          ],
         },
       },
     },
@@ -93,7 +101,9 @@ async function main(): Promise<void> {
     include: { serviceProvider: true },
   });
   const provider = providerUser.serviceProvider!;
-  console.log("✅ Provider: provider@addistours.com  /  Provider@123  (VERIFIED)");
+  console.log(
+    "✅ Provider: provider@addistours.com  /  Provider@123  (VERIFIED)",
+  );
 
   // ── Destinations ─────────────────────────────────────────────────────────────
   const destinationData = [
@@ -135,8 +145,16 @@ async function main(): Promise<void> {
       region: "Amhara",
       latitude: 12.0316,
       longitude: 39.0472,
-      images: ["https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Lalibela_Ethiopia.jpg/1200px-Lalibela_Ethiopia.jpg"],
-      activities: ["Rock-hewn church tours", "Ethiopian Orthodox ceremonies", "Photography", "Cultural festivals", "Highland hiking"],
+      images: [
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Lalibela_Ethiopia.jpg/1200px-Lalibela_Ethiopia.jpg",
+      ],
+      activities: [
+        "Rock-hewn church tours",
+        "Ethiopian Orthodox ceremonies",
+        "Photography",
+        "Cultural festivals",
+        "Highland hiking",
+      ],
       emergencyContacts: [
         { name: "Lalibela Police Station", phone: "+251-333-600-009" },
         { name: "Lalibela Health Center", phone: "+251-333-600-200" },
@@ -150,8 +168,15 @@ async function main(): Promise<void> {
       region: "Tigray",
       latitude: 14.1231,
       longitude: 38.7259,
-      images: ["https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/Aksum_Obelisk.jpg/800px-Aksum_Obelisk.jpg"],
-      activities: ["Obelisk park tours", "Underground tomb exploration", "Church of St. Mary of Zion", "Archaeological museum"],
+      images: [
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/Aksum_Obelisk.jpg/800px-Aksum_Obelisk.jpg",
+      ],
+      activities: [
+        "Obelisk park tours",
+        "Underground tomb exploration",
+        "Church of St. Mary of Zion",
+        "Archaeological museum",
+      ],
       emergencyContacts: [
         { name: "Axum Police Station", phone: "+251-347-752-178" },
         { name: "Axum Hospital", phone: "+251-347-752-001" },
@@ -165,8 +190,16 @@ async function main(): Promise<void> {
       region: "Amhara",
       latitude: 13.2177,
       longitude: 38.0664,
-      images: ["https://upload.wikimedia.org/wikipedia/commons/thumb/3/3a/Simien_mountains_Gelada.jpg/1200px-Simien_mountains_Gelada.jpg"],
-      activities: ["Trekking and hiking", "Gelada baboon watching", "Ethiopian wolf spotting", "Ras Dashen summit climb", "Bird watching"],
+      images: [
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3a/Simien_mountains_Gelada.jpg/1200px-Simien_mountains_Gelada.jpg",
+      ],
+      activities: [
+        "Trekking and hiking",
+        "Gelada baboon watching",
+        "Ethiopian wolf spotting",
+        "Ras Dashen summit climb",
+        "Bird watching",
+      ],
       emergencyContacts: [
         { name: "Simien Mountains Park HQ", phone: "+251-581-117-222" },
         { name: "Debark Hospital", phone: "+251-581-117-001" },
@@ -179,9 +212,16 @@ async function main(): Promise<void> {
       category: "Adventure & Geology",
       region: "Afar",
       latitude: 14.2417,
-      longitude: 40.3000,
-      images: ["https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/Erta_Ale_Lava_Lake.jpg/1200px-Erta_Ale_Lava_Lake.jpg"],
-      activities: ["Erta Ale volcano night hike", "Dallol sulfur springs tour", "Salt flat photography", "Camel caravan experience"],
+      longitude: 40.3,
+      images: [
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/Erta_Ale_Lava_Lake.jpg/1200px-Erta_Ale_Lava_Lake.jpg",
+      ],
+      activities: [
+        "Erta Ale volcano night hike",
+        "Dallol sulfur springs tour",
+        "Salt flat photography",
+        "Camel caravan experience",
+      ],
       emergencyContacts: [
         { name: "Afar Regional Emergency", phone: "+251-335-660-001" },
         { name: "Mekele Referral Hospital", phone: "+251-344-408-001" },
@@ -193,10 +233,18 @@ async function main(): Promise<void> {
         "Home to over 16 distinct indigenous tribes including the Mursi, Hamer, Karo, and Dassanetch. A UNESCO World Heritage Site following the Omo River to Lake Turkana, offering unparalleled cultural diversity.",
       category: "Cultural & Tribal",
       region: "Southern Nations",
-      latitude: 5.8500,
-      longitude: 36.0800,
-      images: ["https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Mursi_women_Omo_Valley.jpg/800px-Mursi_women_Omo_Valley.jpg"],
-      activities: ["Tribal village visits", "Bull-jumping ceremony", "Hamer tribe market", "Omo River boat trip", "Bird watching"],
+      latitude: 5.85,
+      longitude: 36.08,
+      images: [
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Mursi_women_Omo_Valley.jpg/800px-Mursi_women_Omo_Valley.jpg",
+      ],
+      activities: [
+        "Tribal village visits",
+        "Bull-jumping ceremony",
+        "Hamer tribe market",
+        "Omo River boat trip",
+        "Bird watching",
+      ],
       emergencyContacts: [
         { name: "Jinka Hospital", phone: "+251-467-750-001" },
         { name: "SNNPR Tourism Office", phone: "+251-462-200-001" },
@@ -206,9 +254,14 @@ async function main(): Promise<void> {
 
   const destMap: Record<string, string> = {};
   for (const dest of destinationData) {
-    const existing = await prisma.destination.findFirst({ where: { name: dest.name } });
+    const existing = await prisma.destination.findFirst({
+      where: { name: dest.name },
+    });
     if (existing) {
-      await prisma.destination.update({ where: { id: existing.id }, data: dest });
+      await prisma.destination.update({
+        where: { id: existing.id },
+        data: { ...dest, isActive: true },
+      });
       destMap[dest.name] = existing.id;
       console.log(`🔄 Updated destination: ${dest.name}`);
     } else {
@@ -230,7 +283,12 @@ async function main(): Promise<void> {
       phone: "+251-911-100-111",
       languages: ["English", "Amharic", "French"],
       experience: "12 years",
-      specialties: ["History & Archaeology", "Coffee Ceremony", "City Tours", "Museum Tours"],
+      specialties: [
+        "History & Archaeology",
+        "Coffee Ceremony",
+        "City Tours",
+        "Museum Tours",
+      ],
       bio: "Born and raised in Addis Ababa, Dawit holds a degree in Ethiopian History from Addis Ababa University. He has guided thousands of international visitors through the capital's rich heritage sites. Fluent in English and French, he specializes in making Ethiopian history accessible and fascinating for international visitors.",
       photoUrl: "https://randomuser.me/api/portraits/men/32.jpg",
       isAvailable: true,
@@ -241,7 +299,12 @@ async function main(): Promise<void> {
       phone: "+251-922-200-222",
       languages: ["English", "Amharic", "Italian", "Arabic"],
       experience: "8 years",
-      specialties: ["Cultural Tours", "Food & Cuisine", "Women Empowerment Tours", "Photography Tours"],
+      specialties: [
+        "Cultural Tours",
+        "Food & Cuisine",
+        "Women Empowerment Tours",
+        "Photography Tours",
+      ],
       bio: "Tigist is a passionate cultural ambassador who grew up in a traditional Ethiopian household. She specializes in authentic culinary experiences, artisan market tours, and connecting female travelers with local women artisans. Her photography tours capture the soul of Addis Ababa's streets, markets, and people.",
       photoUrl: "https://randomuser.me/api/portraits/women/44.jpg",
       isAvailable: true,
@@ -252,7 +315,12 @@ async function main(): Promise<void> {
       phone: "+251-933-300-333",
       languages: ["English", "Amharic", "German"],
       experience: "15 years",
-      specialties: ["Adventure Tours", "Hiking & Trekking", "Wildlife", "Multi-day Expeditions"],
+      specialties: [
+        "Adventure Tours",
+        "Hiking & Trekking",
+        "Wildlife",
+        "Multi-day Expeditions",
+      ],
       bio: "Solomon is an adventurer at heart with 15 years of guiding experience across Ethiopia. He has led expeditions to Danakil Depression, Simien Mountains, and Omo Valley. He is certified in wilderness first aid and holds a license from the Ethiopian Tourism Organization. Based in Addis Ababa, he organizes multi-day tours across the country.",
       photoUrl: "https://randomuser.me/api/portraits/men/68.jpg",
       isAvailable: true,
@@ -264,7 +332,9 @@ async function main(): Promise<void> {
       where: { email: g.email, providerId: provider.id },
     });
     if (!existing) {
-      await prisma.tourGuide.create({ data: { ...g, providerId: provider.id } });
+      await prisma.tourGuide.create({
+        data: { ...g, providerId: provider.id },
+      });
       console.log(`✅ Guide: ${g.name} (${g.languages.join(", ")})`);
     } else {
       await prisma.tourGuide.update({ where: { id: existing.id }, data: g });
@@ -286,7 +356,17 @@ async function main(): Promise<void> {
         "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Sheraton_Addis.jpg/1200px-Sheraton_Addis.jpg",
         "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800",
       ],
-      amenities: ["Free WiFi", "Swimming Pool", "Spa & Wellness", "8 Restaurants", "Business Center", "Airport Shuttle", "24h Room Service", "Fitness Center", "Concierge"],
+      amenities: [
+        "Free WiFi",
+        "Swimming Pool",
+        "Spa & Wellness",
+        "8 Restaurants",
+        "Business Center",
+        "Airport Shuttle",
+        "24h Room Service",
+        "Fitness Center",
+        "Concierge",
+      ],
       availableDates: generateDates(60, 50),
       status: "ACTIVE" as const,
     },
@@ -300,7 +380,16 @@ async function main(): Promise<void> {
         "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?w=800",
         "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800",
       ],
-      amenities: ["Free WiFi", "Rooftop Pool", "Restaurant & Bar", "Airport Shuttle", "Gym", "Parking", "Business Center", "Room Service"],
+      amenities: [
+        "Free WiFi",
+        "Rooftop Pool",
+        "Restaurant & Bar",
+        "Airport Shuttle",
+        "Gym",
+        "Parking",
+        "Business Center",
+        "Room Service",
+      ],
       availableDates: generateDates(60, 80),
       status: "ACTIVE" as const,
     },
@@ -314,7 +403,16 @@ async function main(): Promise<void> {
         "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?w=800",
         "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=800",
       ],
-      amenities: ["Free WiFi", "Ethiopian Spa", "Traditional Restaurant", "Garden", "Cultural Shows", "Coffee Ceremony", "Parking", "Room Service"],
+      amenities: [
+        "Free WiFi",
+        "Ethiopian Spa",
+        "Traditional Restaurant",
+        "Garden",
+        "Cultural Shows",
+        "Coffee Ceremony",
+        "Parking",
+        "Room Service",
+      ],
       availableDates: generateDates(60, 30),
       status: "ACTIVE" as const,
     },
@@ -327,7 +425,17 @@ async function main(): Promise<void> {
       images: [
         "https://images.unsplash.com/photo-1455587734955-081b22074882?w=800",
       ],
-      amenities: ["Free WiFi", "Swimming Pool", "3 Restaurants", "Bar & Lounge", "Spa", "Fitness Center", "Business Center", "Airport Shuttle", "Valet Parking"],
+      amenities: [
+        "Free WiFi",
+        "Swimming Pool",
+        "3 Restaurants",
+        "Bar & Lounge",
+        "Spa",
+        "Fitness Center",
+        "Business Center",
+        "Airport Shuttle",
+        "Valet Parking",
+      ],
       availableDates: generateDates(60, 60),
       status: "ACTIVE" as const,
     },
@@ -361,8 +469,16 @@ async function main(): Promise<void> {
         "The ultimate introduction to Ethiopia's capital. Visit the National Museum to see 'Lucy' (Australopithecus afarensis — oldest known human ancestor), explore the vibrant Mercato market, tour Holy Trinity Cathedral, enjoy an authentic Ethiopian coffee ceremony, and end with a traditional dinner show at Yod Abyssinia.",
       category: "TOUR_PACKAGE" as const,
       price: 85,
-      images: ["https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/Addis_Abeba_Skyline.jpg/1200px-Addis_Abeba_Skyline.jpg"],
-      amenities: ["Hotel pickup & drop-off", "Lunch included", "Entrance fees included", "Professional guide", "Air-conditioned vehicle"],
+      images: [
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/Addis_Abeba_Skyline.jpg/1200px-Addis_Abeba_Skyline.jpg",
+      ],
+      amenities: [
+        "Hotel pickup & drop-off",
+        "Lunch included",
+        "Entrance fees included",
+        "Professional guide",
+        "Air-conditioned vehicle",
+      ],
       availableDates: generateDates(60, 12),
       guideInfo: {
         name: "Dawit Bekele",
@@ -378,8 +494,16 @@ async function main(): Promise<void> {
         "An immersive half-day tour celebrating Ethiopia's most iconic cultural exports. Start with a traditional coffee ceremony in a local home, visit a tej (honey wine) house, explore the colorful Churchill Avenue artisan shops, and visit the Ethnological Museum inside the former Emperor Haile Selassie's palace.",
       category: "TOUR_PACKAGE" as const,
       price: 55,
-      images: ["https://images.unsplash.com/photo-1447933601403-0c6688de9d35?w=800"],
-      amenities: ["Hotel pickup", "Coffee tasting included", "Tej tasting included", "Professional guide", "Small group (max 8)"],
+      images: [
+        "https://images.unsplash.com/photo-1447933601403-0c6688de9d35?w=800",
+      ],
+      amenities: [
+        "Hotel pickup",
+        "Coffee tasting included",
+        "Tej tasting included",
+        "Professional guide",
+        "Small group (max 8)",
+      ],
       availableDates: generateDates(60, 8),
       guideInfo: {
         name: "Tigist Haile",
@@ -395,8 +519,16 @@ async function main(): Promise<void> {
         "A unique 4-hour photography tour through the lesser-known corners of Addis Ababa. Discover colorful street art in Piazza, the old Merkato neighborhood, traditional blacksmiths and weavers at work, and the stunning Entoto Hill viewpoint for panoramic city shots. Perfect for photographers and curious travelers.",
       category: "TOUR_PACKAGE" as const,
       price: 65,
-      images: ["https://images.unsplash.com/photo-1516026672322-bc52d61a55d5?w=800"],
-      amenities: ["Hotel pickup", "Photography tips", "Small group (max 6)", "Local snacks", "Professional guide"],
+      images: [
+        "https://images.unsplash.com/photo-1516026672322-bc52d61a55d5?w=800",
+      ],
+      amenities: [
+        "Hotel pickup",
+        "Photography tips",
+        "Small group (max 6)",
+        "Local snacks",
+        "Professional guide",
+      ],
       availableDates: generateDates(60, 6),
       guideInfo: {
         name: "Tigist Haile",
@@ -412,8 +544,17 @@ async function main(): Promise<void> {
         "Ethiopia's most popular multi-day tour for first-time visitors. Day 1: Addis Ababa city tour — National Museum, Mercato, cultural dinner. Day 2: Fly to Lalibela, afternoon church tour. Day 3: Full day Lalibela rock-hewn churches with expert guide. Day 4: Return flight to Addis, departure. Includes domestic flights.",
       category: "TOUR_PACKAGE" as const,
       price: 850,
-      images: ["https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Lalibela_Ethiopia.jpg/1200px-Lalibela_Ethiopia.jpg"],
-      amenities: ["Domestic flights included", "3-night accommodation", "All meals included", "Entrance fees", "Airport transfers", "Expert guide throughout"],
+      images: [
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Lalibela_Ethiopia.jpg/1200px-Lalibela_Ethiopia.jpg",
+      ],
+      amenities: [
+        "Domestic flights included",
+        "3-night accommodation",
+        "All meals included",
+        "Entrance fees",
+        "Airport transfers",
+        "Expert guide throughout",
+      ],
       availableDates: generateDates(60, 8),
       guideInfo: {
         name: "Solomon Tesfaye",
@@ -448,11 +589,20 @@ async function main(): Promise<void> {
   if (lalibelaId) {
     const lalibelaHotel = {
       name: "Lalibela Lodge",
-      description: "Charming mountain lodge perched on a cliff with breathtaking views of the Lalibela valley. Traditional tukul-style rooms, excellent Ethiopian cuisine, and guided church tours included.",
+      description:
+        "Charming mountain lodge perched on a cliff with breathtaking views of the Lalibela valley. Traditional tukul-style rooms, excellent Ethiopian cuisine, and guided church tours included.",
       category: "ACCOMMODATION" as const,
       price: 80,
-      images: ["https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800"],
-      amenities: ["Free WiFi", "Restaurant", "Church Tour Included", "Mountain Views", "Cultural Shows"],
+      images: [
+        "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800",
+      ],
+      amenities: [
+        "Free WiFi",
+        "Restaurant",
+        "Church Tour Included",
+        "Mountain Views",
+        "Cultural Shows",
+      ],
       availableDates: generateDates(60, 20),
       status: "ACTIVE" as const,
     };
@@ -461,9 +611,15 @@ async function main(): Promise<void> {
     });
     if (!existingLalibela) {
       await prisma.serviceListing.create({
-        data: { ...lalibelaHotel, providerId: provider.id, destinationId: lalibelaId },
+        data: {
+          ...lalibelaHotel,
+          providerId: provider.id,
+          destinationId: lalibelaId,
+        },
       });
-      console.log(`✅ Hotel: ${lalibelaHotel.name} — $${lalibelaHotel.price}/night`);
+      console.log(
+        `✅ Hotel: ${lalibelaHotel.name} — $${lalibelaHotel.price}/night`,
+      );
     }
   }
 
@@ -481,7 +637,7 @@ async function main(): Promise<void> {
 main()
   .catch((err) => {
     console.error("❌ Seed failed:", err);
-    process.exit(1);
+    throw err;
   })
   .finally(async () => {
     await prisma.$disconnect();

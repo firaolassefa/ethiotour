@@ -1,337 +1,615 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
+import { motion, useReducedMotion } from "framer-motion";
+import api from "@/lib/api";
+import { ThemeToggle } from "@/components/theme-provider";
 
-const DESTINATIONS = [
+interface Destination {
+  id: string;
+  name: string;
+  description?: string;
+  category?: string;
+  region?: string;
+  images?: string[];
+  averageRating?: number;
+  reviewCount?: number;
+}
+
+const FALLBACK_DESTINATIONS: Destination[] = [
   {
+    id: "lalibela",
     name: "Lalibela",
-    tagline: "Rock-Hewn Churches",
-    image: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Lalibela_Ethiopia.jpg/1200px-Lalibela_Ethiopia.jpg",
-    category: "Cultural & Historical",
+    category: "Cultural & historical",
+    region: "Amhara",
+    description: "Step inside a living wonder carved from stone.",
+    images: [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Lalibela_Ethiopia.jpg/1200px-Lalibela_Ethiopia.jpg",
+    ],
   },
   {
+    id: "simien-mountains",
     name: "Simien Mountains",
-    tagline: "Roof of Africa",
-    image: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3a/Simien_mountains_Gelada.jpg/1200px-Simien_mountains_Gelada.jpg",
-    category: "Nature & Wildlife",
+    category: "Nature & wildlife",
+    region: "Amhara",
+    description: "Follow highland trails above the clouds.",
+    images: [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3a/Simien_mountains_Gelada.jpg/1200px-Simien_mountains_Gelada.jpg",
+    ],
   },
   {
+    id: "danakil-depression",
     name: "Danakil Depression",
-    tagline: "Hottest Place on Earth",
-    image: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/Erta_Ale_Lava_Lake.jpg/1200px-Erta_Ale_Lava_Lake.jpg",
-    category: "Adventure & Geology",
+    category: "Adventure",
+    region: "Afar",
+    description: "Explore a landscape unlike anywhere else.",
+    images: [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/Erta_Ale_Lava_Lake.jpg/1200px-Erta_Ale_Lava_Lake.jpg",
+    ],
   },
   {
+    id: "axum",
     name: "Axum",
-    tagline: "Ancient Obelisks",
-    image: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/Aksum_Obelisk.jpg/800px-Aksum_Obelisk.jpg",
-    category: "Cultural & Historical",
-  },
-  {
-    name: "Omo Valley",
-    tagline: "Tribal Cultures",
-    image: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Mursi_women_Omo_Valley.jpg/800px-Mursi_women_Omo_Valley.jpg",
-    category: "Cultural & Tribal",
+    category: "History",
+    region: "Tigray",
+    description: "Discover the stories of an ancient kingdom.",
+    images: [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/Aksum_Obelisk.jpg/800px-Aksum_Obelisk.jpg",
+    ],
   },
 ];
+const FALLBACK_IMAGE = FALLBACK_DESTINATIONS[0].images![0];
+const reveal = { hidden: { opacity: 0, y: 22 }, visible: { opacity: 1, y: 0 } };
 
-const FEATURES = [
-  {
-    icon: "🤖",
-    title: "AI Trip Planner",
-    desc: "Generate a personalized day-by-day itinerary based on your interests, budget, and travel dates.",
-  },
-  {
-    icon: "🏨",
-    title: "Curated Bookings",
-    desc: "Book verified hotels, tour operators, and transport providers in one seamless experience.",
-  },
-  {
-    icon: "💬",
-    title: "24/7 AI Chatbot",
-    desc: "Ask anything about Ethiopian culture, destinations, safety, or logistics. Instant answers.",
-  },
-  {
-    icon: "⭐",
-    title: "Trusted Reviews",
-    desc: "Real reviews from verified travelers. AI sentiment analysis highlights what matters most.",
-  },
-  {
-    icon: "🌍",
-    title: "Language Bridge",
-    desc: "Amharic ↔ English translation for key phrases so you connect with locals confidently.",
-  },
-  {
-    icon: "⛅",
-    title: "Live Weather",
-    desc: "Real-time weather for every destination so you pack right and plan smart.",
-  },
-];
-
-const STATS = [
-  { value: "5+", label: "UNESCO Sites" },
-  { value: "80+", label: "Ethnic Groups" },
-  { value: "3,000+", label: "Years of History" },
-  { value: "12M+", label: "Visitors / Year" },
-];
+function destinationHref(destination: Destination) {
+  return destination.id.length > 20
+    ? `/tourist/destinations/${destination.id}`
+    : "/tourist/destinations";
+}
+function DestinationImage({ destination }: { destination: Destination }) {
+  const [failed, setFailed] = useState(false);
+  const candidate = destination.images?.find((image) =>
+    image.startsWith("http"),
+  );
+  return (
+    <img
+      src={failed ? FALLBACK_IMAGE : (candidate ?? FALLBACK_IMAGE)}
+      alt={destination.name}
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+function Icon({
+  name,
+}: {
+  name: "search" | "arrow" | "pin" | "spark" | "menu";
+}) {
+  const paths = {
+    search: (
+      <>
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-4-4" />
+      </>
+    ),
+    arrow: (
+      <>
+        <path d="M5 12h14" />
+        <path d="m13 6 6 6-6 6" />
+      </>
+    ),
+    pin: (
+      <>
+        <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+        <circle cx="12" cy="10" r="2.5" />
+      </>
+    ),
+    spark: (
+      <>
+        <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" />
+        <path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z" />
+      </>
+    ),
+    menu: (
+      <>
+        <path d="M4 7h16M4 12h16M4 17h16" />
+      </>
+    ),
+  };
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {paths[name]}
+    </svg>
+  );
+}
 
 export default function HomePage() {
+  const reduceMotion = useReducedMotion();
+  const [destinations, setDestinations] = useState<Destination[]>([]);
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [searching, setSearching] = useState(false);
+  const [apiAvailable, setApiAvailable] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get("/destinations")
+      .then((response) => {
+        if (active) {
+          setDestinations(
+            Array.isArray(response.data?.data) ? response.data.data : [],
+          );
+          setApiAvailable(true);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setDestinations(FALLBACK_DESTINATIONS);
+          setApiAvailable(false);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const term = query.trim();
+    setLoading(true);
+    setSearching(Boolean(term));
+    try {
+      const response = await api.get("/destinations", {
+        params: term ? { q: term } : undefined,
+      });
+      setDestinations(
+        Array.isArray(response.data?.data) ? response.data.data : [],
+      );
+      setApiAvailable(true);
+    } catch {
+      setApiAvailable(false);
+      setDestinations(
+        term
+          ? FALLBACK_DESTINATIONS.filter((destination) =>
+              `${destination.name} ${destination.region} ${destination.category}`
+                .toLowerCase()
+                .includes(term.toLowerCase()),
+            )
+          : FALLBACK_DESTINATIONS,
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function clearSearch() {
+    setQuery("");
+    setSearching(false);
+    setLoading(true);
+    try {
+      const response = await api.get("/destinations");
+      setDestinations(
+        Array.isArray(response.data?.data) ? response.data.data : [],
+      );
+      setApiAvailable(true);
+    } catch {
+      setDestinations(FALLBACK_DESTINATIONS);
+      setApiAvailable(false);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const featured = destinations.slice(0, 4);
+  const motionProps = reduceMotion
+    ? {}
+    : {
+        initial: "hidden",
+        whileInView: "visible",
+        viewport: { once: true, amount: 0.18 },
+        variants: reveal,
+        transition: { duration: 0.65, ease: "easeOut" as const },
+      };
+
   return (
-    <main className="min-h-screen bg-white font-sans">
-
-      {/* ── Navigation ─────────────────────────────────────────── */}
-      <nav className="fixed top-0 z-50 w-full border-b border-white/10 bg-black/30 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-2">
-            <span className="text-2xl">🦁</span>
-            <span className="text-xl font-bold text-white tracking-tight">
-              Ethio<span className="text-primary-400">Tour</span>
+    <main className="ethio-home">
+      <header className="site-header">
+        <div className="site-header__inner">
+          <Link href="/" className="brand" aria-label="EthioTour home">
+            <span className="brand__mark">E</span>
+            <span>
+              Ethio<span className="brand__accent">Tour</span>
             </span>
-          </div>
-          <div className="flex items-center gap-3">
+          </Link>
+          <button
+            className="mobile-menu-button"
+            type="button"
+            aria-label="Toggle navigation"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          >
+            <Icon name="menu" />
+          </button>
+          <nav
+            className={`main-nav ${mobileMenuOpen ? "is-open" : ""}`}
+            aria-label="Main navigation"
+          >
+            <a href="#destinations" onClick={() => setMobileMenuOpen(false)}>
+              Destinations
+            </a>
+            <a href="#experiences" onClick={() => setMobileMenuOpen(false)}>
+              Experiences
+            </a>
             <Link
-              href="/login"
-              className="rounded-lg px-5 py-2 text-sm font-medium text-white/80 transition hover:text-white"
+              href="/tourist/planner"
+              onClick={() => setMobileMenuOpen(false)}
             >
-              Sign In
+              Plan your trip
+            </Link>
+            <Link href="/contact" onClick={() => setMobileMenuOpen(false)}>
+              Contact us
+            </Link>
+          </nav>
+          <div className="header-actions">
+            <ThemeToggle />
+            <Link href="/login" className="login-link">
+              Sign in
             </Link>
             <Link
               href="/register"
-              className="rounded-lg bg-primary-500 px-5 py-2 text-sm font-semibold text-white transition hover:bg-primary-400"
+              className="button button--small button--primary"
             >
-              Get Started
+              Start exploring <Icon name="arrow" />
             </Link>
           </div>
         </div>
-      </nav>
+      </header>
 
-      {/* ── Hero ───────────────────────────────────────────────── */}
-      <section className="relative flex min-h-screen items-center justify-center overflow-hidden">
-        {/* Background image */}
-        <div
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-          style={{
-            backgroundImage:
-              "url('https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Lalibela_Ethiopia.jpg/1200px-Lalibela_Ethiopia.jpg')",
-          }}
-        />
-        {/* Gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black/70" />
-
-        <div className="relative z-10 mx-auto max-w-5xl px-6 text-center">
-          <span className="mb-4 inline-block rounded-full border border-primary-400/40 bg-primary-500/20 px-4 py-1.5 text-sm font-medium text-primary-300 backdrop-blur-sm">
-            🌍 Africa's Best Kept Secret
-          </span>
-          <h1 className="mt-4 text-5xl font-extrabold leading-tight tracking-tight text-white sm:text-6xl lg:text-7xl">
-            Discover the Soul of{" "}
-            <span className="bg-gradient-to-r from-primary-400 to-yellow-300 bg-clip-text text-transparent">
-              Ethiopia
-            </span>
-          </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-lg text-white/75 sm:text-xl">
-            AI-powered travel planning, curated bookings, and local insights —
-            everything you need for an unforgettable Ethiopian journey.
-          </p>
-          <div className="mt-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
-            <Link
-              href="/register"
-              className="rounded-xl bg-primary-500 px-8 py-4 text-lg font-bold text-white shadow-lg shadow-primary-500/30 transition hover:bg-primary-400 hover:shadow-primary-400/40"
-            >
-              Start Planning Free →
-            </Link>
-            <Link
-              href="/login"
-              className="rounded-xl border border-white/30 bg-white/10 px-8 py-4 text-lg font-semibold text-white backdrop-blur-sm transition hover:bg-white/20"
-            >
-              Sign In
-            </Link>
-          </div>
-        </div>
-
-        {/* Scroll indicator */}
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-bounce text-white/50">
-          <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-          </svg>
-        </div>
-      </section>
-
-      {/* ── Stats bar ──────────────────────────────────────────── */}
-      <section className="border-y border-gray-100 bg-gray-50">
-        <div className="mx-auto grid max-w-5xl grid-cols-2 gap-px sm:grid-cols-4">
-          {STATS.map((s) => (
-            <div key={s.label} className="flex flex-col items-center py-10">
-              <span className="text-4xl font-extrabold text-primary-600">{s.value}</span>
-              <span className="mt-1 text-sm font-medium text-gray-500">{s.label}</span>
+      <section className="hero-gallery" aria-labelledby="home-hero-title">
+        <div className="hero-gallery__inner">
+          <motion.div
+            className="hero-gallery__copy"
+            initial={reduceMotion ? false : { opacity: 0, y: 18 }}
+            animate={reduceMotion ? {} : { opacity: 1, y: 0 }}
+            transition={{ duration: 0.75, ease: "easeOut" }}
+          >
+            <div className="eyebrow">
+              <span className="eyebrow__line" /> A JOURNEY THAT STAYS WITH YOU
             </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ── Destinations ───────────────────────────────────────── */}
-      <section className="py-24 px-6">
-        <div className="mx-auto max-w-7xl">
-          <div className="mb-12 text-center">
-            <h2 className="text-4xl font-extrabold text-gray-900">
-              Iconic Destinations
-            </h2>
-            <p className="mt-3 text-lg text-gray-500">
-              From ancient kingdoms to volcanic landscapes — Ethiopia has it all.
+            <h1 id="home-hero-title">
+              Discover Ethiopia,
+              <br />
+              <em>deeply.</em>
+            </h1>
+            <p>
+              Ancient stories, open skies, and the warmth of a thousand
+              welcomes. Find your way into a country unlike anywhere else.
             </p>
-          </div>
-
-          {/* Featured large card + 4 smaller */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {/* Large featured card */}
-            <div className="group relative col-span-1 row-span-2 overflow-hidden rounded-3xl sm:col-span-2 lg:col-span-2 lg:row-span-2">
-              <img
-                src={DESTINATIONS[0].image}
-                alt={DESTINATIONS[0].name}
-                className="h-[420px] w-full object-cover transition duration-700 group-hover:scale-105 lg:h-full"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-              <div className="absolute bottom-0 left-0 p-6">
-                <span className="rounded-full bg-primary-500/80 px-3 py-1 text-xs font-semibold text-white backdrop-blur-sm">
-                  {DESTINATIONS[0].category}
-                </span>
-                <h3 className="mt-2 text-3xl font-bold text-white">{DESTINATIONS[0].name}</h3>
-                <p className="mt-1 text-white/70">{DESTINATIONS[0].tagline}</p>
-              </div>
-            </div>
-
-            {/* Smaller cards */}
-            {DESTINATIONS.slice(1).map((d) => (
-              <div key={d.name} className="group relative overflow-hidden rounded-3xl">
-                <img
-                  src={d.image}
-                  alt={d.name}
-                  className="h-52 w-full object-cover transition duration-700 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                <div className="absolute bottom-0 left-0 p-4">
-                  <span className="rounded-full bg-black/40 px-2 py-0.5 text-xs text-white/80 backdrop-blur-sm">
-                    {d.category}
-                  </span>
-                  <h3 className="mt-1 text-lg font-bold text-white">{d.name}</h3>
-                  <p className="text-sm text-white/70">{d.tagline}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-8 text-center">
-            <Link
-              href="/register"
-              className="inline-block rounded-xl border border-primary-300 px-8 py-3 font-semibold text-primary-600 transition hover:bg-primary-50"
-            >
-              Explore All Destinations →
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Features ───────────────────────────────────────────── */}
-      <section className="bg-gray-950 py-24 px-6">
-        <div className="mx-auto max-w-7xl">
-          <div className="mb-14 text-center">
-            <h2 className="text-4xl font-extrabold text-white">
-              Everything You Need to Travel Smart
-            </h2>
-            <p className="mt-3 text-lg text-gray-400">
-              Powered by AI — built for Ethiopia.
-            </p>
-          </div>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((f) => (
-              <div
-                key={f.title}
-                className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur-sm transition hover:border-primary-500/30 hover:bg-white/10"
-              >
-                <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary-500/20 text-2xl">
-                  {f.icon}
-                </div>
-                <h3 className="text-lg font-semibold text-white">{f.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-gray-400">{f.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── How it works ───────────────────────────────────────── */}
-      <section className="py-24 px-6">
-        <div className="mx-auto max-w-5xl">
-          <div className="mb-14 text-center">
-            <h2 className="text-4xl font-extrabold text-gray-900">How It Works</h2>
-            <p className="mt-3 text-lg text-gray-500">Three steps to your dream Ethiopian trip.</p>
-          </div>
-          <div className="grid gap-8 sm:grid-cols-3">
-            {[
-              { step: "01", title: "Create Your Profile", desc: "Tell us your interests, budget, and travel dates. Our AI learns what you love." },
-              { step: "02", title: "Get AI Recommendations", desc: "Personalized destinations, itineraries, and service providers — curated just for you." },
-              { step: "03", title: "Book & Go", desc: "Book hotels, tours, and transport in one place. Get real-time support on the ground." },
-            ].map((item) => (
-              <div key={item.step} className="relative rounded-2xl border border-gray-100 bg-white p-8 shadow-sm">
-                <span className="mb-4 block text-5xl font-extrabold text-primary-100">{item.step}</span>
-                <h3 className="text-lg font-bold text-gray-900">{item.title}</h3>
-                <p className="mt-2 text-sm text-gray-500 leading-relaxed">{item.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── CTA Banner ─────────────────────────────────────────── */}
-      <section className="relative overflow-hidden bg-primary-600 py-24 px-6">
-        <div className="absolute inset-0 opacity-10"
-          style={{
-            backgroundImage: "url('https://upload.wikimedia.org/wikipedia/commons/thumb/3/3a/Simien_mountains_Gelada.jpg/1200px-Simien_mountains_Gelada.jpg')",
-            backgroundSize: "cover", backgroundPosition: "center",
-          }}
-        />
-        <div className="relative z-10 mx-auto max-w-3xl text-center">
-          <h2 className="text-4xl font-extrabold text-white">
-            Your Ethiopian Adventure Starts Today
-          </h2>
-          <p className="mt-4 text-lg text-primary-100">
-            Join thousands of travelers who discovered Ethiopia with Samri. Free to get started.
-          </p>
-          <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
-            <Link
-              href="/register"
-              className="rounded-xl bg-white px-8 py-4 text-lg font-bold text-primary-600 shadow-lg transition hover:bg-primary-50"
-            >
-              Create Free Account
-            </Link>
-            <Link
-              href="/login"
-              className="rounded-xl border border-white/40 px-8 py-4 text-lg font-semibold text-white transition hover:bg-white/10"
-            >
-              Sign In
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Footer ─────────────────────────────────────────────── */}
-      <footer className="border-t border-gray-100 bg-gray-950 py-12 px-6">
-        <div className="mx-auto max-w-7xl">
-          <div className="flex flex-col items-center justify-between gap-6 sm:flex-row">
-            <div className="flex items-center gap-2">
-              <span className="text-xl">🦁</span>
-              <span className="text-lg font-bold text-white">
-                Ethio<span className="text-primary-400">Tour</span>
+            <form className="hero-gallery__search" onSubmit={handleSearch}>
+              <span className="hero-gallery__search-icon" aria-hidden="true">
+                <Icon name="pin" />
               </span>
+              <span className="hero-gallery__search-field">
+                <label htmlFor="home-destination-search">
+                  YOUR DESTINATION
+                </label>
+                <input
+                  id="home-destination-search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Where would you like to go?"
+                  aria-label="Search destinations"
+                />
+              </span>
+              <button
+                className="button button--primary"
+                type="submit"
+                disabled={loading && searching}
+              >
+                <Icon name="search" />
+                <span>
+                  {loading && searching ? "Searching…" : "Find a place"}
+                </span>
+              </button>
+            </form>
+            <div
+              className="hero-gallery__quicklinks"
+              role="group"
+              aria-label="Popular searches"
+            >
+              <span>Start with</span>
+              {["Lalibela", "Simien Mountains", "Danakil"].map((place) => (
+                <button
+                  type="button"
+                  key={place}
+                  onClick={() => setQuery(place)}
+                >
+                  {place}
+                </button>
+              ))}
             </div>
-            <p className="text-sm text-gray-500">
-              © 2026 EthioTour — Debre Berhan University
+          </motion.div>
+          <motion.div
+            className="hero-gallery__gallery"
+            role="group"
+            aria-label="Featured places in Ethiopia"
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.97 }}
+            animate={reduceMotion ? {} : { opacity: 1, scale: 1 }}
+            transition={{ duration: 0.9, delay: 0.12, ease: "easeOut" }}
+          >
+            <figure className="hero-gallery__photo hero-gallery__photo--main">
+              <img
+                src="/images/destinations/lalibela.jpg"
+                alt="Rock-hewn church carved into the stone landscape of Lalibela"
+                fetchPriority="high"
+              />
+              <figcaption className="hero-gallery__caption">
+                <strong>Lalibela</strong>
+                <small>AMHARA REGION · LIVING HERITAGE</small>
+              </figcaption>
+            </figure>
+            <figure className="hero-gallery__photo hero-gallery__photo--simien">
+              <img
+                src="/images/destinations/simien.jpg"
+                alt="Highland mountain scenery in Simien Mountains National Park"
+                loading="lazy"
+              />
+              <figcaption className="hero-gallery__caption">
+                <strong>Simien Mountains</strong>
+                <small>AMHARA · HIGHLAND TRAILS</small>
+              </figcaption>
+            </figure>
+            <figure className="hero-gallery__photo hero-gallery__photo--danakil">
+              <img
+                src="/images/destinations/danakil.jpg"
+                alt="Colorful volcanic and mineral landscape in the Danakil Depression"
+                loading="lazy"
+              />
+              <figcaption className="hero-gallery__caption">
+                <strong>Danakil Depression</strong>
+                <small>AFAR · VOLCANIC HORIZONS</small>
+              </figcaption>
+            </figure>
+            <div className="hero-gallery__note">
+              Thoughtful travel, rooted in Ethiopia.
+            </div>
+          </motion.div>
+        </div>
+      </section>
+      <section className="trust-strip" aria-label="Why travel with EthioTour">
+        <div>
+          <span className="trust-strip__number">01</span>
+          <span>
+            <strong>Locally rooted</strong>
+            <small>Made with people who know</small>
+          </span>
+        </div>
+        <div>
+          <span className="trust-strip__number">02</span>
+          <span>
+            <strong>Thoughtfully chosen</strong>
+            <small>Real experiences, not checklists</small>
+          </span>
+        </div>
+        <div>
+          <span className="trust-strip__number">03</span>
+          <span>
+            <strong>Travel with confidence</strong>
+            <small>Verified hosts and local support</small>
+          </span>
+        </div>
+        <div className="trust-strip__end">
+          <span className="trust-stars">★★★★★</span>
+          <span>
+            <strong>Made for curious travelers</strong>
+            <small>Start exploring at your own pace</small>
+          </span>
+        </div>
+      </section>
+
+      <motion.section
+        className="section destinations-section"
+        id="destinations"
+        {...motionProps}
+      >
+        <div className="section-heading">
+          <div>
+            <div className="eyebrow">
+              <span className="eyebrow__line" /> THE COUNTRY, OPENED UP
+            </div>
+            <h2>
+              {searching
+                ? "Your search results"
+                : "A world of wonder. One country."}
+            </h2>
+            <p>
+              {searching
+                ? `Places matching “${query.trim()}”`
+                : "From ancient kingdoms to volcanic horizons, find a place that speaks to you."}
             </p>
-            <div className="flex gap-6 text-sm text-gray-500">
-              <Link href="/login" className="hover:text-primary-400 transition">Sign In</Link>
-              <Link href="/register" className="hover:text-primary-400 transition">Register</Link>
-            </div>
           </div>
+          <Link href="/tourist/destinations" className="text-link">
+            Explore all destinations <Icon name="arrow" />
+          </Link>
+        </div>
+        {!apiAvailable && (
+          <div className="api-note" role="status">
+            Showing sample destinations because the API could not be reached.
+            Set <code>NEXT_PUBLIC_API_URL</code> to your running backend URL.
+          </div>
+        )}
+        {loading ? (
+          <div className="destination-grid destination-grid--loading">
+            {[1, 2, 3, 4].map((item) => (
+              <div className="destination-skeleton" key={item} />
+            ))}
+          </div>
+        ) : featured.length ? (
+          <div className="destination-grid">
+            {featured.map((destination, index) => (
+              <motion.div
+                key={destination.id}
+                initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+                whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.48, delay: index * 0.08 }}
+              >
+                <Link
+                  href={destinationHref(destination)}
+                  className={`destination-card ${index === 0 && !searching ? "destination-card--featured" : ""}`}
+                >
+                  <div className="destination-card__image">
+                    <DestinationImage destination={destination} />
+                    <span className="destination-card__badge">
+                      {destination.category ?? "Explore"}
+                    </span>
+                    <span className="destination-card__open">
+                      <Icon name="arrow" />
+                    </span>
+                  </div>
+                  <div className="destination-card__body">
+                    <div>
+                      <span className="destination-card__region">
+                        <Icon name="pin" /> {destination.region ?? "Ethiopia"}
+                      </span>
+                      <h3>{destination.name}</h3>
+                    </div>
+                    <span className="destination-card__rating">
+                      {destination.averageRating
+                        ? `★ ${destination.averageRating.toFixed(1)}`
+                        : "Discover"}
+                    </span>
+                  </div>
+                  <p className="destination-card__description">
+                    {destination.description ||
+                      "A remarkable place to discover, with local experiences waiting to be found."}
+                  </p>
+                </Link>
+              </motion.div>
+            ))}
+          </div>
+        ) : (
+          <div className="empty-state">
+            <span>⌕</span>
+            <h3>No places found</h3>
+            <p>Try another destination name or clear your search.</p>
+            <button type="button" className="text-link" onClick={clearSearch}>
+              Clear search
+            </button>
+          </div>
+        )}
+      </motion.section>
+
+      <motion.section
+        className="planner-band"
+        id="experiences"
+        {...motionProps}
+      >
+        <div className="planner-band__decoration" aria-hidden="true">
+          ✳
+        </div>
+        <div className="planner-band__icon">
+          <Icon name="spark" />
+        </div>
+        <div className="planner-band__copy">
+          <span className="eyebrow eyebrow--light">A LITTLE HELP FROM AI</span>
+          <h2>Your journey, thoughtfully planned.</h2>
+          <p>
+            Tell us what you love. Get a day-by-day itinerary built around your
+            pace, budget, and curiosity.
+          </p>
+        </div>
+        <Link href="/tourist/planner" className="button button--outline-light">
+          Create my itinerary <Icon name="arrow" />
+        </Link>
+      </motion.section>
+
+      <motion.section className="section feature-section" {...motionProps}>
+        <div className="section-heading">
+          <div>
+            <div className="eyebrow">
+              <span className="eyebrow__line" /> THE GOOD KIND OF PREPARED
+            </div>
+            <h2>
+              More wonder.
+              <br />
+              <em>Less guesswork.</em>
+            </h2>
+          </div>
+          <p className="feature-intro">
+            A better trip starts before takeoff. Bring the details together,
+            then leave room for the unexpected.
+          </p>
+        </div>
+        <div className="feature-grid">
+          <article className="feature-card">
+            <span className="feature-card__icon">
+              <Icon name="spark" />
+            </span>
+            <span className="feature-card__number">01 / PLAN</span>
+            <h3>Ideas that fit you</h3>
+            <p>
+              Get recommendations and a day-by-day plan shaped around your
+              interests.
+            </p>
+            <Link href="/tourist/recommendations">
+              Find your inspiration <Icon name="arrow" />
+            </Link>
+          </article>
+          <article className="feature-card">
+            <span className="feature-card__icon">⌖</span>
+            <span className="feature-card__number">02 / CONNECT</span>
+            <h3>Local, all the way</h3>
+            <p>
+              Meet verified guides and hosts who bring each place to life beyond
+              the guidebook.
+            </p>
+            <Link href="/tourist/destinations">
+              Meet the places <Icon name="arrow" />
+            </Link>
+          </article>
+          <article className="feature-card">
+            <span className="feature-card__icon">↗</span>
+            <span className="feature-card__number">03 / GO</span>
+            <h3>Travel with confidence</h3>
+            <p>
+              Explore stays, tours, and transport from trusted Ethiopian
+              providers.
+            </p>
+            <Link href="/tourist/search">
+              Explore experiences <Icon name="arrow" />
+            </Link>
+          </article>
+        </div>
+      </motion.section>
+
+      <footer className="site-footer">
+        <Link href="/" className="brand">
+          <span className="brand__mark">E</span>
+          <span>
+            Ethio<span className="brand__accent">Tour</span>
+          </span>
+        </Link>
+        <span>Thoughtful travel, rooted in Ethiopia.</span>
+        <div>
+          <Link href="/tourist/destinations">Destinations</Link>
+          <Link href="/contact">Contact us</Link>
+          <Link href="/register">Join EthioTour</Link>
         </div>
       </footer>
-
     </main>
   );
 }

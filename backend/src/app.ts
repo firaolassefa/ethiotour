@@ -37,28 +37,23 @@ const app = express();
 
 app.use(helmet());
 
+const allowedOrigins = new Set(
+  [
+    process.env["FRONTEND_URL"],
+    "http://localhost:3333",
+    "http://127.0.0.1:3333",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+  ].filter((value): value is string => Boolean(value)),
+);
 app.use(
   cors({
-    origin: function(origin, callback) {
-      // Allow requests with no origin (mobile apps, curl, etc.)
-      if (!origin) return callback(null, true);
-      const allowed = [
-        process.env["FRONTEND_URL"] ?? "http://127.0.0.1:3333",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:3001",
-        "http://127.0.0.1:3001",
-        "http://localhost:3333",
-        "http://127.0.0.1:3333",
-      ];
-      if (allowed.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(null, true); // allow all in development
-      }
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+      return callback(new Error("Origin is not allowed by CORS"));
     },
     credentials: true,
-  })
+  }),
 );
 
 app.use(express.json({ limit: "10mb" }));
@@ -120,9 +115,7 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
     error: {
       code: "INTERNAL_SERVER_ERROR",
       message:
-        env.NODE_ENV === "production"
-          ? "An unexpected error occurred. Please try again later."
-          : err.message,
+        "The service is temporarily unavailable. Please try again shortly.",
     },
   });
 });
