@@ -2,11 +2,14 @@
  * Language translation service.
  *
  * Translates tourism-scoped phrases between English and Amharic.
- * Uses GPT-4 when a valid OpenAI key is configured; falls back to a
- * built-in tourism phrase dictionary so the feature works without a key.
+ * Priority:
+ *   1. OpenAI GPT (if a valid key is configured)
+ *   2. MyMemory free translation API (no key needed, any phrase)
+ *   3. Built-in tourism phrase dictionary (offline fallback)
  */
 
 import OpenAI from "openai";
+import axios from "axios";
 import { env } from "../../env";
 
 const openai = new OpenAI({ apiKey: env.OPENAI_API_KEY });
@@ -201,16 +204,109 @@ function findPhrase(
   }
 }
 
+// ─── Google Translate (unofficial free endpoint) ──────────────────────────────
+
+async function translateViaGoogle(
+  phrase: string,
+  direction: "en-am" | "am-en",
+): Promise<TranslationResponse> {
+  const sl = direction === "en-am" ? "en" : "am";
+  const tl = direction === "en-am" ? "am" : "en";
+  const url = `https://translate.googleapis.com/translate_a/single`;
+
+  try {
+    const response = await axios.get(url, {
+      params: {
+        client: "gtx",
+        sl,
+        tl,
+        dt: "t",
+        q: phrase,
+      },
+      timeout: 8000,
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
+      },
+    });
+
+    // Response is a nested array: [[[translated, original, ...]]]
+    const data = response.data as Array<Array<Array<string>>>;
+    const translated = data?.[0]
+      ?.map((chunk) => chunk?.[0] ?? "")
+      .join("")
+      .trim();
+
+    if (translated && translated.toLowerCase() !== phrase.trim().toLowerCase()) {
+      return { translation: translated, category: "general" };
+    }
+  } catch {
+    // fall through
+  }
+  return findPhrase(phrase, direction);
+}
+
+// ─── MyMemory free translation API ────────────────────────────────────────────
+
+async function translateViaMyMemory(
+  phrase: string,
+  direction: "en-am" | "am-en",
+): Promise<TranslationResponse> {
+  const langPair = direction === "en-am" ? "en|am" : "am|en";
+  try {
+    const response = await axios.get("https://api.mymemory.translated.net/get", {
+      params: { q: phrase, langpair: langPair },
+      timeout: 8000,
+    });
+
+    const data = response.data as {
+      responseStatus: number;
+      responseData: { translatedText: string };
+      responseDetails?: string;
+    };
+
+    const translated = data.responseData?.translatedText ?? "";
+
+    // Reject if: same as input, empty, or MyMemory quota error
+    const isInvalid =
+      !translated ||
+      translated.trim().toLowerCase() === phrase.trim().toLowerCase() ||
+      translated.toUpperCase().includes("QUERY LIMIT") ||
+      translated.toUpperCase().includes("MYMEMORY");
+
+    if (data.responseStatus === 200 && !isInvalid) {
+      return {
+        translation: translated,
+        category: "general",
+      };
+    }
+  } catch {
+    // network error — fall through
+  }
+  // MyMemory failed or hit quota — try Google
+  return translateViaGoogle(phrase, direction);
+}
+
 // ─── translate ─────────────────────────────────────────────────────────────────
 
 export async function translate(
   phrase: string,
   direction: "en-am" | "am-en",
 ): Promise<TranslationResponse> {
-  // Use dictionary if OpenAI key is missing/placeholder
+  // Skip OpenAI if key is missing or is still the placeholder
   const apiKey = env.OPENAI_API_KEY;
-  if (!apiKey || apiKey === "..." || apiKey.length < 20) {
-    return findPhrase(phrase, direction);
+  const hasRealKey =
+    apiKey &&
+    apiKey.startsWith("sk-") &&
+    apiKey.length > 40 &&
+    !apiKey.includes("your-openai") &&
+    !apiKey.includes("placeholder");
+
+  if (!hasRealKey) {
+    // No AI key — use Google Translate free (browser-side proxy), then MyMemory
+    const googleResult = await translateViaGoogle(phrase, direction);
+    if (!("error" in googleResult)) return googleResult;
+    return translateViaMyMemory(phrase, direction);
   }
 
   const fromLang = direction === "en-am" ? "English" : "Amharic";
@@ -253,7 +349,8 @@ Never refuse to translate. If unsure, give your best translation.`;
     };
   } catch {
     clearTimeout(timer);
-    // Fall back to dictionary rather than 503
-    return findPhrase(phrase, direction);
+    const googleResult = await translateViaGoogle(phrase, direction);
+    if (!("error" in googleResult)) return googleResult;
+    return translateViaMyMemory(phrase, direction);
   }
 }

@@ -16,6 +16,7 @@
  */
 
 import { Router, Request, Response } from "express";
+import axios from "axios";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { authMiddleware } from "../middleware/auth.middleware";
@@ -335,3 +336,40 @@ router.post(
 );
 
 export default router;
+
+// ─── GET /language/tts ────────────────────────────────────────────────────────
+// Proxy Google TTS for Amharic so the browser doesn't get blocked.
+// ?text=...&lang=am
+
+router.get(
+  "/tts",
+  authMiddleware,
+  async (req: Request, res: Response) => {
+    const text = String(req.query["text"] ?? "").slice(0, 200);
+    const lang = String(req.query["lang"] ?? "am");
+    if (!text) { res.status(400).end(); return; }
+
+    const url =
+      `https://translate.google.com/translate_tts` +
+      `?ie=UTF-8&tl=${lang}&client=tw-ob&q=${encodeURIComponent(text)}`;
+
+    try {
+      const upstream = await axios.get(url, {
+        responseType: "arraybuffer",
+        timeout: 8000,
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+            "AppleWebKit/537.36 (KHTML, like Gecko) " +
+            "Chrome/124.0.0.0 Safari/537.36",
+          Referer: "https://translate.google.com/",
+        },
+      });
+      res.setHeader("Content-Type", "audio/mpeg");
+      res.setHeader("Cache-Control", "public, max-age=86400");
+      res.send(Buffer.from(upstream.data as ArrayBuffer));
+    } catch {
+      res.status(502).json({ success: false, error: { code: "TTS_UNAVAILABLE", message: "TTS unavailable." } });
+    }
+  },
+);

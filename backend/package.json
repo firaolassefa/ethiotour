@@ -13,6 +13,7 @@
     "prisma:seed": "ts-node --project tsconfig.seed.json prisma/seed.ts"
   },
   "dependencies": {
+    "@google/generative-ai": "^0.24.1",
     "@prisma/client": "5.8.1",
     "axios": "1.6.5",
     "bcryptjs": "2.4.3",

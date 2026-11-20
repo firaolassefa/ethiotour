@@ -346,97 +346,143 @@ async function main(): Promise<void> {
   console.log("\n🏨 Seeding hotel listings…");
 
   const hotelListings = [
+    // ── Sheraton Addis — 4 room types ──────────────────────────────────────────
     {
-      name: "Sheraton Addis",
+      name: "Sheraton Addis — Normal Room",
       description:
-        "Five-star luxury hotel set on 12 acres of lush gardens in the heart of Addis Ababa. Features 8 world-class restaurants, a stunning outdoor pool, spa, and panoramic views of the city. The preferred hotel for heads of state and international business travelers.",
+        "Comfortable superior room at the iconic Sheraton Addis. Features a king or twin bed, en-suite bathroom with marble fittings, city or garden views, and full access to hotel facilities including 8 restaurants, pool, and spa.",
+      category: "ACCOMMODATION" as const,
+      price: 180,
+      images: [
+        "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=800",
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Sheraton_Addis.jpg/1200px-Sheraton_Addis.jpg",
+      ],
+      amenities: ["Free WiFi", "King Bed", "City View", "Mini Bar", "Swimming Pool Access", "24h Room Service", "Fitness Center"],
+      availableDates: generateDates(60, 20),
+      status: "ACTIVE" as const,
+    },
+    {
+      name: "Sheraton Addis — VIP Room",
+      description:
+        "Spacious VIP room with premium furnishings, a separate seating area, panoramic city views, and priority concierge service. Includes complimentary breakfast, evening cocktails in the Executive Lounge, and express airport transfer.",
       category: "ACCOMMODATION" as const,
       price: 280,
       images: [
+        "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=800",
         "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Sheraton_Addis.jpg/1200px-Sheraton_Addis.jpg",
-        "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800",
       ],
-      amenities: [
-        "Free WiFi",
-        "Swimming Pool",
-        "Spa & Wellness",
-        "8 Restaurants",
-        "Business Center",
-        "Airport Shuttle",
-        "24h Room Service",
-        "Fitness Center",
-        "Concierge",
-      ],
-      availableDates: generateDates(60, 50),
+      amenities: ["Free WiFi", "King Bed", "Panoramic View", "Executive Lounge", "Breakfast Included", "Mini Bar", "Swimming Pool", "Spa Access", "Airport Transfer"],
+      availableDates: generateDates(60, 10),
       status: "ACTIVE" as const,
     },
     {
-      name: "Radisson Blu Hotel Addis Ababa",
+      name: "Sheraton Addis — Suite",
       description:
-        "Contemporary 4-star hotel in the diplomatic district near Bole International Airport. Known for its stylish rooms, rooftop pool, and excellent service. Ideal for both business and leisure travelers.",
+        "Luxurious suite with a separate living room, dining area, two bathrooms, and wraparound panoramic views of Addis Ababa. Includes personal butler service, complimentary minibar, in-room dining, and a dedicated check-in experience.",
       category: "ACCOMMODATION" as const,
-      price: 150,
+      price: 480,
+      images: [
+        "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800",
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Sheraton_Addis.jpg/1200px-Sheraton_Addis.jpg",
+      ],
+      amenities: ["Free WiFi", "King Bed", "Living Room", "2 Bathrooms", "Butler Service", "Full Minibar", "Panoramic View", "Private Pool Access", "Spa", "Airport Limo"],
+      availableDates: generateDates(60, 5),
+      status: "ACTIVE" as const,
+    },
+    {
+      name: "Sheraton Addis — Family Room",
+      description:
+        "Generously sized family room with two queen beds, a bunk bed area for children, child-safe furnishings, and garden views. Includes kids' welcome amenities, access to the family pool area, and a complimentary children's meal.",
+      category: "ACCOMMODATION" as const,
+      price: 320,
+      images: [
+        "https://images.unsplash.com/photo-1620332372374-f108c53d2e03?w=800",
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Sheraton_Addis.jpg/1200px-Sheraton_Addis.jpg",
+      ],
+      amenities: ["Free WiFi", "2 Queen Beds", "Bunk Beds", "Child Safe", "Garden View", "Family Pool", "Kids Meals", "Connecting Rooms Available", "24h Room Service"],
+      availableDates: generateDates(60, 8),
+      status: "ACTIVE" as const,
+    },
+
+    // ── Radisson Blu — 3 room types ────────────────────────────────────────────
+    {
+      name: "Radisson Blu Addis — Standard Room",
+      description:
+        "Modern and stylish standard room with a comfortable king bed, contemporary design, floor-to-ceiling windows, and complimentary high-speed WiFi. Access to rooftop pool, gym, and all hotel amenities.",
+      category: "ACCOMMODATION" as const,
+      price: 110,
       images: [
         "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?w=800",
+      ],
+      amenities: ["Free WiFi", "King Bed", "Floor-to-Ceiling Windows", "Rooftop Pool", "Gym", "Airport Shuttle", "Parking"],
+      availableDates: generateDates(60, 40),
+      status: "ACTIVE" as const,
+    },
+    {
+      name: "Radisson Blu Addis — Business Class Room",
+      description:
+        "Premium business room with a dedicated work desk, high-speed fiber internet, ergonomic chair, and access to the Business Lounge with complimentary breakfast and evening refreshments. Ideal for corporate travelers.",
+      category: "ACCOMMODATION" as const,
+      price: 160,
+      images: [
         "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800",
       ],
-      amenities: [
-        "Free WiFi",
-        "Rooftop Pool",
-        "Restaurant & Bar",
-        "Airport Shuttle",
-        "Gym",
-        "Parking",
-        "Business Center",
-        "Room Service",
-      ],
-      availableDates: generateDates(60, 80),
+      amenities: ["Free WiFi", "King Bed", "Work Desk", "Business Lounge", "Breakfast Included", "Rooftop Pool", "Gym", "Meeting Room Access", "Airport Shuttle"],
+      availableDates: generateDates(60, 20),
       status: "ACTIVE" as const,
     },
     {
-      name: "Kuriftu Resort & Spa Addis",
+      name: "Radisson Blu Addis — Penthouse Suite",
       description:
-        "Ethiopia's premier boutique resort brand, offering an authentic Ethiopian luxury experience. Beautifully designed rooms blending traditional craftsmanship with modern comfort. Renowned for its spa treatments using local herbs and oils, and its outstanding Ethiopian cuisine.",
+        "Top-floor penthouse suite with 270-degree panoramic views of Addis Ababa. Features a private terrace, jacuzzi, full kitchen, dining room, and two bedrooms. The ultimate luxury experience above the city.",
       category: "ACCOMMODATION" as const,
-      price: 120,
-      images: [
-        "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?w=800",
-        "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=800",
-      ],
-      amenities: [
-        "Free WiFi",
-        "Ethiopian Spa",
-        "Traditional Restaurant",
-        "Garden",
-        "Cultural Shows",
-        "Coffee Ceremony",
-        "Parking",
-        "Room Service",
-      ],
-      availableDates: generateDates(60, 30),
-      status: "ACTIVE" as const,
-    },
-    {
-      name: "Intercontinental Addis",
-      description:
-        "Iconic 5-star hotel with spectacular panoramic views over the city. Located in the heart of Addis Ababa close to the African Union. Features a large outdoor swimming pool, multiple dining options, and full business facilities.",
-      category: "ACCOMMODATION" as const,
-      price: 200,
+      price: 380,
       images: [
         "https://images.unsplash.com/photo-1455587734955-081b22074882?w=800",
       ],
-      amenities: [
-        "Free WiFi",
-        "Swimming Pool",
-        "3 Restaurants",
-        "Bar & Lounge",
-        "Spa",
-        "Fitness Center",
-        "Business Center",
-        "Airport Shuttle",
-        "Valet Parking",
+      amenities: ["Free WiFi", "2 Bedrooms", "Private Terrace", "Jacuzzi", "Full Kitchen", "Panoramic Views", "Butler", "Rooftop Pool", "Private Dining"],
+      availableDates: generateDates(60, 3),
+      status: "ACTIVE" as const,
+    },
+
+    // ── Kuriftu Resort — 3 room types ─────────────────────────────────────────
+    {
+      name: "Kuriftu Resort Addis — Garden Cottage",
+      description:
+        "Traditional Ethiopian tukul-style cottage nestled in lush gardens. Handcrafted furniture from local artisans, natural stone bathroom, and a private veranda overlooking the gardens. Daily coffee ceremony included.",
+      category: "ACCOMMODATION" as const,
+      price: 95,
+      images: [
+        "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?w=800",
       ],
-      availableDates: generateDates(60, 60),
+      amenities: ["Free WiFi", "King Bed", "Private Veranda", "Garden View", "Coffee Ceremony", "Ethiopian Restaurant", "Spa Access", "Cultural Shows"],
+      availableDates: generateDates(60, 15),
+      status: "ACTIVE" as const,
+    },
+    {
+      name: "Kuriftu Resort Addis — Deluxe Villa",
+      description:
+        "Spacious private villa with a plunge pool, outdoor dining area, and sweeping panoramic views. Handcrafted Ethiopian décor throughout, private butler, and in-villa spa treatments. The pinnacle of authentic Ethiopian luxury.",
+      category: "ACCOMMODATION" as const,
+      price: 220,
+      images: [
+        "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=800",
+      ],
+      amenities: ["Free WiFi", "King Bed", "Private Plunge Pool", "Butler", "In-Villa Spa", "Outdoor Dining", "Panoramic View", "Coffee Ceremony", "All Meals Included"],
+      availableDates: generateDates(60, 5),
+      status: "ACTIVE" as const,
+    },
+    {
+      name: "Kuriftu Resort Addis — Family Bungalow",
+      description:
+        "Two-bedroom family bungalow with a large living area, children's play corner, private garden, and direct access to the resort's family pool. Includes daily breakfast and an Ethiopian cooking class for kids.",
+      category: "ACCOMMODATION" as const,
+      price: 170,
+      images: [
+        "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=800",
+      ],
+      amenities: ["Free WiFi", "2 Bedrooms", "Kids Play Area", "Private Garden", "Family Pool", "Breakfast Included", "Cooking Class", "Ethiopian Restaurant"],
+      availableDates: generateDates(60, 8),
       status: "ACTIVE" as const,
     },
   ];
@@ -629,7 +675,10 @@ async function main(): Promise<void> {
   console.log("  Tourist:  tourist@example.com     /  Tourist@123");
   console.log("  Provider: provider@addistours.com /  Provider@123");
   console.log("═══════════════════════════════════════════════");
-  console.log("\n  Addis Ababa: 4 hotels + 4 tour packages + 3 guides");
+  console.log("\n  Addis Ababa: 10 hotel rooms + 4 tour packages + 3 guides");
+  console.log("    Sheraton:  Normal · VIP · Suite · Family");
+  console.log("    Radisson:  Standard · Business · Penthouse");
+  console.log("    Kuriftu:   Garden Cottage · Deluxe Villa · Family Bungalow");
   console.log("  Lalibela:    1 hotel");
   console.log("═══════════════════════════════════════════════");
 }

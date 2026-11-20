@@ -13,6 +13,14 @@ interface ProviderBooking {
   createdAt: string;
   listing: { id: string; name: string; category: string };
   tourist: { id: string; name: string; user: { email: string } };
+  payment?: {
+    txRef: string;
+    amount: number;
+    currency: string;
+    status: string;
+    provider: string;
+    paidAt: string | null;
+  };
 }
 
 const STATUS_STYLES: Record<string, string> = {
@@ -99,7 +107,11 @@ export default function ProviderBookingsPage() {
                     <p className="text-sm text-gray-500">
                       {new Date(b.startDate).toLocaleDateString()} → {new Date(b.endDate).toLocaleDateString()} · {b.guestCount} guest(s)
                     </p>
-                  </div>
+                    {b.payment?.status === "COMPLETED" && (
+                      <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">
+                        💰 PAID · ETB {Math.round(b.payment.amount * 57).toLocaleString()} · {b.payment.provider.replace(/_/g, " ")} · Tx: {b.payment.txRef}
+                      </div>
+                    )}                  </div>
                   <div className="flex gap-2">
                     <button
                       onClick={() => handleAccept(b.id)}
@@ -133,6 +145,7 @@ export default function ProviderBookingsPage() {
                   <th className="px-4 py-3 font-medium">Listing</th>
                   <th className="px-4 py-3 font-medium">Dates</th>
                   <th className="px-4 py-3 font-medium">Status</th>
+                  <th className="px-4 py-3 font-medium">Payment</th>
                 </tr>
               </thead>
               <tbody>
@@ -150,6 +163,15 @@ export default function ProviderBookingsPage() {
                       <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_STYLES[b.status] ?? ""}`}>
                         {b.status}
                       </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {b.payment?.status === "COMPLETED" ? (
+                        <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-700">
+                          💰 PAID
+                        </span>
+                      ) : (
+                        <span className="text-xs text-gray-400">Unpaid</span>
+                      )}
                     </td>
                   </tr>
                 ))}

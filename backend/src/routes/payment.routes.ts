@@ -20,7 +20,101 @@ const router = Router();
 const FRONTEND_URL = process.env["FRONTEND_URL"] ?? "http://localhost:3000";
 const BACKEND_URL = process.env["BACKEND_URL"] ?? "http://localhost:4000";
 
-// ── POST /payments/initialize ─────────────────────────────────────────────────
+// ── POST /payments/mock ───────────────────────────────────────────────────────
+// Simulates a successful payment without Chapa. For development/demo use only.
+
+const mockSchema = z.object({
+  bookingId: z.string().uuid(),
+  method: z.enum(["telebirr", "cbe_birr", "awash", "card"]).default("telebirr"),
+});
+
+router.post(
+  "/mock",
+  authMiddleware,
+  requireRole("TOURIST"),
+  validate(mockSchema),
+  async (req: Request, res: Response) => {
+    const { bookingId, method } = req.body as { bookingId: string; method: string };
+
+    const tourist = await prisma.tourist.findUnique({
+      where: { userId: req.user!.id },
+      include: { user: true },
+    });
+    if (!tourist) { res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Tourist not found." } }); return; }
+
+    const booking = await prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: { listing: { include: { provider: true } } },
+    });
+    if (!booking || booking.touristId !== tourist.id) {
+      res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Booking not found." } }); return;
+    }
+    if (booking.status !== "CONFIRMED") {
+      res.status(409).json({ success: false, error: { code: "INVALID_STATE", message: "Booking must be CONFIRMED before payment." } }); return;
+    }
+
+    // Check if already paid
+    const existing = await prisma.payment.findUnique({ where: { bookingId } });
+    if (existing?.status === "COMPLETED") {
+      res.status(409).json({ success: false, error: { code: "ALREADY_PAID", message: "Already paid." } }); return;
+    }
+
+    const amount = booking.listing.price * booking.guestCount;
+    const txRef = `MOCK-${bookingId.slice(0, 8).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
+
+    // Create or update payment record as COMPLETED
+    if (existing) {
+      await prisma.payment.update({
+        where: { bookingId },
+        data: { status: "COMPLETED", txRef, chapaReference: txRef, paidAt: new Date(), provider: method.toUpperCase() },
+      });
+    } else {
+      await prisma.payment.create({
+        data: { bookingId, txRef, amount, currency: "ETB", status: "COMPLETED", provider: method.toUpperCase(), chapaReference: txRef, paidAt: new Date() },
+      });
+    }
+
+    // Notify tourist
+    await prisma.notification.create({
+      data: {
+        userId: tourist.userId,
+        type: "PAYMENT_COMPLETED",
+        message: `Payment of ETB ${(amount * 57).toFixed(0)} confirmed for "${booking.listing.name}" via ${method.replace("_", " ").toUpperCase()}. Transaction: ${txRef}`,
+        metadata: { bookingId, txRef, amount, method },
+      },
+    });
+
+    // Notify provider
+    await prisma.notification.create({
+      data: {
+        userId: booking.listing.provider.userId,
+        type: "PAYMENT_COMPLETED",
+        message: `Payment received for booking of "${booking.listing.name}". Amount: ETB ${(amount * 57).toFixed(0)}.`,
+        metadata: { bookingId, txRef, amount },
+      },
+    });
+
+    res.json({
+      success: true,
+      data: {
+        txRef,
+        amount,
+        amountETB: Math.round(amount * 57),
+        currency: "ETB",
+        method,
+        status: "COMPLETED",
+        paidAt: new Date().toISOString(),
+        bookingId,
+        listingName: booking.listing.name,
+        providerName: booking.listing.provider.businessName,
+        touristName: tourist.name,
+        touristEmail: tourist.user.email,
+      },
+    });
+  }
+);
+
+
 
 const initSchema = z.object({
   bookingId: z.string().uuid(),

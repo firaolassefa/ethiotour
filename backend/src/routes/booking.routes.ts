@@ -174,6 +174,16 @@ router.get(
             user: { select: { email: true } },
           },
         },
+        payment: {
+          select: {
+            txRef: true,
+            amount: true,
+            currency: true,
+            status: true,
+            provider: true,
+            paidAt: true,
+          },
+        },
       },
       orderBy: { createdAt: "desc" },
     });

@@ -10,6 +10,8 @@
  */
 
 import OpenAI from "openai";
+import { GoogleGenerativeAI } from "@google/generative-ai";
+import axios from "axios";
 import { prisma } from "../../lib/prisma";
 import { env } from "../../env";
 
@@ -520,73 +522,111 @@ export async function chat(
 
   let reply: string;
 
-  // ── Try OpenAI if key is configured ──────────────────────────────────────────
-  const apiKey = env.OPENAI_API_KEY;
-  const hasRealKey = apiKey && apiKey !== "sk-..." && apiKey.length > 20;
+  // ── Helper: build destination context ────────────────────────────────────────
+  const destinations = await prisma.destination.findMany({
+    where: { isActive: true },
+    select: { name: true, region: true, category: true, description: true, activities: true },
+  });
+  const destContext = destinations
+    .map((d) => `- ${d.name} (${d.region}, ${d.category}): ${d.description.slice(0, 120)}... Activities: ${d.activities.slice(0, 3).join(", ")}`)
+    .join("\n");
 
-  if (hasRealKey) {
-    const destinations = await prisma.destination.findMany({
-      where: { isActive: true },
-      select: {
-        name: true,
-        region: true,
-        category: true,
-        description: true,
-        activities: true,
-      },
-    });
+  const systemPrompt = `You are a knowledgeable, friendly Ethiopian tourism assistant named EthioBot.
+Help tourists plan trips to Ethiopia — destinations, itineraries, culture, food, safety, visa, transport, and booking.
+Be warm, specific, and practical. Use bullet points and bold text (**text**) for clarity. Keep replies under 400 words.
+Current destination catalog:\n${destContext}`;
 
-    const destContext = destinations
-      .map(
-        (d) =>
-          `- ${d.name} (${d.region}, ${d.category}): ${d.description.slice(0, 120)}... Activities: ${d.activities.slice(0, 3).join(", ")}`,
-      )
-      .join("\n");
+  // ── 1. Try Gemini (free) ──────────────────────────────────────────────────────
+  const geminiKey = env.GEMINI_API_KEY;
+  const hasGemini = geminiKey && geminiKey.length > 10 && !geminiKey.includes("your-gemini");
 
-    const systemMsg = {
-      role: "system" as const,
-      content: `You are a knowledgeable, friendly Ethiopian tourism assistant.
-You help tourists plan trips to Ethiopia — destinations, itineraries, culture, food, safety, visa, transport, and booking.
-Be warm, specific, and practical. Use bullet points and bold text for clarity.
-Current destination catalog:\n${destContext}`,
-    };
-
-    const historyMsgs = history.slice(-10).map((h) => ({
-      role: h.role.toLowerCase() as "user" | "assistant",
-      content: h.content,
-    }));
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-
+  if (hasGemini) {
     try {
-      const response = await openai.chat.completions.create(
+      // Use axios to call Gemini REST API directly
+      const geminiHistory = history.slice(-10).map((h) => ({
+        role: h.role === "USER" ? "user" : "model",
+        parts: [{ text: h.content }],
+      }));
+
+      const contents = [
+        ...geminiHistory,
+        { role: "user", parts: [{ text: message }] },
+      ];
+
+      const geminiRes = await axios.post(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent`,
         {
-          model: "gpt-4o-mini",
-          messages: [
-            systemMsg,
-            ...historyMsgs,
-            { role: "user", content: message },
-          ],
-          temperature: 0.7,
-          max_tokens: 600,
+          system_instruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          generationConfig: { maxOutputTokens: 600 },
         },
-        { signal: controller.signal },
+        {
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": geminiKey,
+          },
+          timeout: 15000,
+        },
       );
-      clearTimeout(timer);
-      reply =
-        response.choices[0]?.message?.content ??
-        "Sorry, I couldn't generate a response. Please try again.";
-    } catch {
-      clearTimeout(timer);
-      // Fall back to KB engine
+
+      const geminiData = geminiRes.data as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      reply = geminiData.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+      if (!reply) throw new Error("Empty Gemini response");
+    } catch (err) {
+      console.error("[chatbot] Gemini failed, falling back to KB:", (err as Error).message);
       const intent = detectIntent(message);
       reply = await buildKBResponse(message, intent, history);
     }
-  } else {
-    // ── Built-in knowledge engine ───────────────────────────────────────────────
-    const intent = detectIntent(message);
-    reply = await buildKBResponse(message, intent, history);
+  }
+
+  // ── 2. Try OpenAI (if no Gemini) ─────────────────────────────────────────────
+  else {
+    const apiKey = env.OPENAI_API_KEY;
+    const hasRealKey =
+      apiKey &&
+      apiKey.startsWith("sk-") &&
+      apiKey.length > 40 &&
+      !apiKey.includes("your-openai") &&
+      !apiKey.includes("placeholder");
+
+    if (hasRealKey) {
+      const historyMsgs = history.slice(-10).map((h) => ({
+        role: h.role.toLowerCase() as "user" | "assistant",
+        content: h.content,
+      }));
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+      try {
+        const response = await openai.chat.completions.create(
+          {
+            model: "gpt-4o-mini",
+            messages: [
+              { role: "system", content: systemPrompt },
+              ...historyMsgs,
+              { role: "user", content: message },
+            ],
+            temperature: 0.7,
+            max_tokens: 600,
+          },
+          { signal: controller.signal },
+        );
+        clearTimeout(timer);
+        reply = response.choices[0]?.message?.content ?? "";
+        if (!reply) throw new Error("Empty OpenAI response");
+      } catch {
+        clearTimeout(timer);
+        const intent = detectIntent(message);
+        reply = await buildKBResponse(message, intent, history);
+      }
+    }
+
+    // ── 3. Built-in knowledge base (no AI key) ──────────────────────────────────
+    else {
+      const intent = detectIntent(message);
+      reply = await buildKBResponse(message, intent, history);
+    }
   }
 
   // Persist messages

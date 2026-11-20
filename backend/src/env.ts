@@ -8,7 +8,6 @@
  * Import this module once (in server.ts) before importing any other module that
  * reads from process.env.
  */
-
 import { z } from "zod";
 
 const envSchema = z.object({
@@ -26,16 +25,14 @@ const envSchema = z.object({
     .string()
     .min(32, "JWT_REFRESH_SECRET must be at least 32 characters"),
 
-  // AI
-  OPENAI_API_KEY: z
-    .string()
-    .min(1, "OPENAI_API_KEY is required")
-    .startsWith("sk-", "OPENAI_API_KEY must start with 'sk-'"),
+  // AI — optional; chatbot falls back to Gemini, then built-in KB
+  OPENAI_API_KEY: z.string().default(""),
 
-  // Weather
-  OPENWEATHER_API_KEY: z
-    .string()
-    .min(1, "OPENWEATHER_API_KEY is required"),
+  // Google Gemini — free tier, no credit card needed (aistudio.google.com)
+  GEMINI_API_KEY: z.string().default(""),
+
+  // Weather — optional
+  OPENWEATHER_API_KEY: z.string().default(""),
 
   // Server
   PORT: z
@@ -43,7 +40,7 @@ const envSchema = z.object({
     .default("4000")
     .transform((val) => parseInt(val, 10))
     .refine((val) => !Number.isNaN(val) && val > 0 && val < 65536, {
-      message: "PORT must be a valid port number (1–65535)",
+      message: "PORT must be a valid port number (1-65535)",
     }),
 
   NODE_ENV: z

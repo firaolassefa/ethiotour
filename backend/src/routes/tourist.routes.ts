@@ -139,10 +139,27 @@ router.get("/bookings", async (req: Request, res: Response) => {
           category: true,
           price: true,
           images: true,
-          provider: { select: { businessName: true } },
+          provider: {
+            select: {
+              businessName: true,
+              contactEmail: true,
+              contactPhone: true,
+            },
+          },
         },
       },
       review: { select: { id: true, rating: true, sentiment: true } },
+      payment: {
+        select: {
+          id: true,
+          txRef: true,
+          amount: true,
+          currency: true,
+          status: true,
+          provider: true,
+          paidAt: true,
+        },
+      },
     },
     orderBy: { createdAt: "desc" },
   });
